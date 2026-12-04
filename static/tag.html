@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#07060b">
+<title>Тэг — Lobby.gg</title>
+<link rel="icon" type="image/svg+xml" href="/games/static/favicon.svg">
+<link rel="stylesheet" href="/games/static/theme.css">
+<style>
+  :root {
+    --bg: #07060b; --panel: rgba(16,14,24,.9); --line: rgba(255,255,255,.12); --text: #f6f5fb; --dim: #a19fb3;
+    --acid: #b6ff3b; --mag: #ff3bd4; --paint: #ffe23b;
+    --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+    --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  nav, footer, .bottom-nav, #tab-bar, .app-tab-bar { display: none !important; }
+  body::before, body::after { display: none !important; animation: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; width: auto; margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 0;
+    background: none; box-shadow: none; letter-spacing: normal; overflow: visible; transition: transform .12s; }
+  button::after { content: none; }
+  button:not(:disabled):hover { transform: none; }
+  button:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; touch-action: none; }
+
+  /* ── HUD ── */
+  #hud { position: fixed; left: 0; right: 0; top: 0; z-index: 10; display: none; align-items: center; gap: 8px;
+    padding: calc(8px + var(--st)) calc(10px + var(--sr)) 8px calc(10px + var(--sl));
+    background: linear-gradient(180deg, rgba(7,6,11,.92), rgba(7,6,11,0)); pointer-events: none; }
+  body.playing #hud { display: flex; }
+  .hbtn { pointer-events: auto; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+    background: rgba(255,255,255,.06); border: 1px solid var(--line); font-size: 18px; font-weight: 900; }
+  .hbtn:active { transform: scale(.92); }
+  .hmid { flex: 1; min-width: 0; text-align: center; line-height: 1.1; }
+  .hname { font-weight: 1000; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hstats { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; margin-top: 3px; display: flex; gap: 10px; justify-content: center; }
+  .hstats b { color: var(--text); }
+  #tip { position: fixed; left: 50%; bottom: calc(22px + var(--sb)); transform: translateX(-50%); z-index: 9; pointer-events: none;
+    padding: 9px 16px; border-radius: 999px; background: rgba(0,0,0,.6); border: 1px solid var(--line); font-size: 13px; font-weight: 700;
+    white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .4s; }
+  #tip.on { opacity: 1; }
+
+  /* ── экраны ── */
+  .screen { position: fixed; inset: 0; z-index: 20; display: none; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl)); }
+  .screen.on { display: block; }
+  #title { background: radial-gradient(90% 60% at 50% 110%, rgba(255,59,212,.22), transparent 60%),
+    radial-gradient(70% 50% at 20% 0%, rgba(182,255,59,.14), transparent 60%), var(--bg); }
+  .tback { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: rgba(255,255,255,.05); font-weight: 800; font-size: 14px; text-decoration: none; color: var(--text); }
+  .logo { text-align: center; margin: 9vh auto 10px; position: relative; }
+  .logo h1 { margin: 0; font-family: var(--display, system-ui); font-size: clamp(76px, 26vw, 150px); line-height: .9; font-weight: 1000;
+    letter-spacing: -.02em; color: var(--paint); transform: rotate(-6deg);
+    text-shadow: 0 0 0 #000, 5px 5px 0 #ff3bd4, 10px 10px 0 rgba(0,0,0,.6), 0 0 40px rgba(255,226,59,.35); }
+  .logo .drip { position: absolute; width: 7px; border-radius: 0 0 6px 6px; background: var(--paint); top: 62%; }
+  .logo p { margin: 26px auto 0; max-width: 340px; color: var(--dim); font-size: 15px; line-height: 1.45; }
+  .cta { display: block; margin: 30px auto 0; padding: 17px 44px; border-radius: 16px; font-weight: 1000; font-size: 20px; letter-spacing: .06em;
+    text-transform: uppercase; color: #07060b; background: var(--acid); box-shadow: 0 6px 0 #6b9a1d, 0 0 34px rgba(182,255,59,.35); }
+  .cta:active { transform: translateY(4px); box-shadow: 0 2px 0 #6b9a1d; }
+  .sub { display: block; margin: 14px auto 0; padding: 11px 26px; border-radius: 14px; font-weight: 800; border: 1px solid var(--line); background: rgba(255,255,255,.05); }
+  .keys { text-align: center; color: var(--dim); font-size: 12px; margin-top: 22px; }
+
+  #levels { background: var(--bg); }
+  .lhead { display: flex; align-items: center; gap: 10px; }
+  .lhead h2 { margin: 0; font-size: 22px; font-weight: 1000; text-transform: uppercase; letter-spacing: .04em; }
+  .district { margin: 22px 0 10px; font-weight: 1000; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; max-width: 520px; }
+  .lv { aspect-ratio: 1; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.04); display: grid; place-items: center;
+    align-content: center; gap: 2px; font-weight: 1000; font-size: 20px; position: relative; }
+  .lv small { font-size: 10px; letter-spacing: .04em; color: var(--paint); }
+  .lv.locked { opacity: .35; }
+  .lv.done { border-color: currentColor; }
+
+  #result { background: rgba(7,6,11,.72); display: none; place-items: center; }
+  #result.on { display: grid; }
+  .card { width: min(360px, 100%); border-radius: 22px; padding: 22px 20px; background: var(--panel); border: 1px solid var(--line);
+    text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .card h3 { margin: 0; font-size: 28px; font-weight: 1000; text-transform: uppercase; color: var(--paint); transform: rotate(-3deg); }
+  .stars { display: flex; justify-content: center; gap: 10px; margin: 16px 0 6px; }
+  .star { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 14px; background: rgba(255,255,255,.05);
+    border: 1px solid var(--line); font-size: 28px; filter: grayscale(1); opacity: .35; }
+  .star.on { filter: none; opacity: 1; border-color: var(--paint); animation: pop .45s cubic-bezier(.2,1.6,.4,1) both; }
+  .slab { display: flex; justify-content: center; gap: 10px; font-size: 11px; color: var(--dim); }
+  .slab span { width: 52px; }
+  .rstats { margin: 14px 0 4px; color: var(--dim); font-size: 14px; display: flex; justify-content: center; gap: 16px; }
+  .rstats b { color: var(--text); }
+  .rbtns { display: grid; gap: 10px; margin-top: 16px; }
+  .rbtns .cta { margin: 0; padding: 14px; font-size: 17px; }
+  .rbtns .sub { margin: 0; }
+  @keyframes pop { from { transform: scale(.2) rotate(-20deg); } to { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .star.on { animation: none; } .logo h1 { transform: none; } }
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Тэг"></canvas>
+
+<div id="hud">
+  <button class="hbtn" id="bMenu" type="button" aria-label="menu">☰</button>
+  <div class="hmid">
+    <div class="hname" id="hName"></div>
+    <div class="hstats"><span>☠ <b id="hDeaths">0</b></span><span>🥫 <b id="hCans">0/0</b></span><span>🎨 <b id="hPaint">0%</b></span></div>
+  </div>
+  <button class="hbtn" id="bRestart" type="button" aria-label="restart">↻</button>
+</div>
+<div id="tip"></div>
+
+<section class="screen on" id="title">
+  <a class="tback" href="/games/" data-i18n="back">‹ Игры</a>
+  <div class="logo">
+    <h1 data-i18n="logo">ТЭГ</h1>
+    <p data-i18n="pitch">Ты — клякса краски. Свайп — и летишь до стены. Покрась город, собери баллончики, не попади в шипы.</p>
+  </div>
+  <button class="cta" id="bPlay" type="button" data-i18n="play">Играть</button>
+  <button class="sub" id="bLevels" type="button" data-i18n="levels">Уровни</button>
+  <div class="keys" data-i18n="keys">Телефон: свайп · ПК: стрелки / WASD · R — заново</div>
+</section>
+
+<section class="screen" id="levels">
+  <div class="lhead"><button class="hbtn" id="bLvBack" type="button" aria-label="back">‹</button><h2 data-i18n="levels">Уровни</h2></div>
+  <div id="lvList"></div>
+</section>
+
+<section class="screen" id="result">
+  <div class="card">
+    <h3 id="rTitle"></h3>
+    <div class="stars"><div class="star" id="st0">⭐</div><div class="star" id="st1">🥫</div><div class="star" id="st2">🎨</div></div>
+    <div class="slab"><span data-i18n="s_done">пройдено</span><span data-i18n="s_cans">все банки</span><span data-i18n="s_paint">всё покрашено</span></div>
+    <div class="rstats"><span>☠ <b id="rDeaths">0</b></span><span>⏱ <b id="rTime">0.0</b>s</span></div>
+    <div class="rbtns">
+      <button class="cta" id="bNext" type="button" data-i18n="next">Дальше</button>
+      <button class="sub" id="bAgain" type="button" data-i18n="again">Ещё раз</button>
+      <button class="sub" id="bToLevels" type="button" data-i18n="levels">Уровни</button>
+    </div>
+  </div>
+</section>
+
+<script src="/games/static/sfx.js"></script>
+<script src="/games/static/arcade_fx.js"></script>
+<script src="/games/static/tag/levels.js"></script>
+<script>
+  window.TAG_UI = {
+    ru: { back: "‹ Игры", logo: "ТЭГ", pitch: "Ты — клякса краски. Свайп — и летишь до стены. Покрась город, собери баллончики, не попади в шипы.",
+      play: "Играть", levels: "Уровни", keys: "Телефон: свайп · ПК: стрелки / WASD · R — заново", s_done: "пройдено", s_cans: "все банки",
+      s_paint: "всё покрашено", next: "Дальше", again: "Ещё раз", win: "Тэг!", last: "Город покрашен!", replay: "Все твои попытки", tap_skip: "нажми, чтобы пропустить" },
+    uk: { back: "‹ Ігри", logo: "ТЕГ", pitch: "Ти — клякса фарби. Свайп — і летиш до стіни. Пофарбуй місто, збери балончики, не влучи в шипи.",
+      play: "Грати", levels: "Рівні", keys: "Телефон: свайп · ПК: стрілки / WASD · R — заново", s_done: "пройдено", s_cans: "усі балони",
+      s_paint: "усе пофарбовано", next: "Далі", again: "Ще раз", win: "Тег!", last: "Місто пофарбоване!", replay: "Усі твої спроби", tap_skip: "натисни, щоб пропустити" },
+    en: { back: "‹ Games", logo: "TAG", pitch: "You're a blob of spray paint. Swipe and fly until you hit a wall. Paint the city, grab the cans, dodge the spikes.",
+      play: "Play", levels: "Levels", keys: "Phone: swipe · PC: arrows / WASD · R — restart", s_done: "cleared", s_cans: "all cans",
+      s_paint: "all painted", next: "Next", again: "Again", win: "Tagged!", last: "City painted!", replay: "All your attempts", tap_skip: "tap to skip" },
+    de: { back: "‹ Spiele", logo: "TAG", pitch: "Du bist ein Farbklecks aus der Dose. Wischen — und du fliegst bis zur Wand. Mal die Stadt an, sammle Dosen, meide Stacheln.",
+      play: "Spielen", levels: "Level", keys: "Handy: wischen · PC: Pfeile / WASD · R — neu", s_done: "geschafft", s_cans: "alle Dosen",
+      s_paint: "alles bemalt", next: "Weiter", again: "Nochmal", win: "Getaggt!", last: "Stadt bemalt!", replay: "Alle deine Versuche", tap_skip: "tippen zum Überspringen" },
+  };
+</script>
+<script src="/games/static/tag/game.js"></script>
+</body>
+</html>
