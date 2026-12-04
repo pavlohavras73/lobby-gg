@@ -576,6 +576,9 @@
       const v = UI[LANG] && UI[LANG][k];
       return v !== undefined ? v : (UI.ru[k] || k);
     }
+    function T(s) {
+      return (window.LobbyI18n && window.LobbyI18n.T) ? window.LobbyI18n.T(s) : s;
+    }
 
     let ws = null, pid = null, st = null, isHost = false, pendingCards = null, selIdx = [], roomCode = null, firstOpenCb = null, opened = false;
     let lastTopKey = '', lastHandLen = 0, pendingFlyFrom = null, pendingDrawFly = false;

@@ -60,10 +60,14 @@ def test_states():
         page.unroute("**/games/me")
 
         # 2b. Empty History state (fresh user has 0 games)
+        page.route("**/games/me", lambda route: route.fulfill(status=200, content_type="application/json", body='{"profile":{"username":"testuser","display_name":"Test","avatar":"🙂","color":"#e0102e","stats":{"played":0,"wins":0}}}'))
+        page.route("**/games/me/ratings", lambda route: route.fulfill(status=200, content_type="application/json", body='{"ok":true,"ratings":{}}'))
         page.goto(f"{BASE}/profile", wait_until="load")
         page.wait_for_selector(".empty-state", timeout=5000)
         page.screenshot(path=f"{SHOTS}/profile_empty_history.png")
         print("  -> Saved profile_empty_history.png")
+        page.unroute("**/games/me")
+        page.unroute("**/games/me/ratings")
 
         # 2c. Error & Retry state (HTTP 500)
         page.route("**/games/me", lambda route: route.fulfill(status=500, content_type="application/json", body='{"error":"fail"}'))

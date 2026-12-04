@@ -44,11 +44,8 @@ def click(pg, rx, timeout=3000):
         return False
     try:
         btn.click(timeout=timeout)
-    except Exception:
-        try:
-            btn.click(timeout=1000, force=True)
-        except Exception:
-            return False
+    except Exception as e:
+        return False
     return True
 
 

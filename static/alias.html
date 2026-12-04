@@ -454,24 +454,41 @@ function renderState(m){
             place: 2
           });
         } else {
+          const scMap = m.scores || {};
+          if (Array.isArray(m.players_score)) {
+            m.players_score.forEach(ps => { if (ps && ps.name) scMap[ps.name] = ps.score; });
+          }
+          const winScore = (m.scores && m.scores[m.winner]) ?? scMap[wname] ?? 0;
           places.push({
             id: m.winner,
             name: wname,
-            score: (+m.scores[m.winner] || 0) + ' ' + t('lbl_score', 'очков'),
+            score: winScore + ' ' + t('lbl_score', 'очков'),
             isMe: isMeWin,
             isWinner: true,
             place: 1
           });
-          Object.keys(m.scores || {}).filter(p => p !== m.winner).forEach((p, idx) => {
-            places.push({
-              id: p,
-              name: T(m.names && m.names[p] ? m.names[p] : t('def_player')),
-              score: (+m.scores[p] || 0) + ' ' + t('lbl_score', 'очков'),
-              isMe: p === pid,
-              isWinner: false,
-              place: idx + 2
+          if (Array.isArray(m.players_score) && m.players_score.length > 0) {
+            m.players_score.filter(ps => ps.name !== wname).forEach((ps, idx) => {
+              places.push({
+                name: ps.name,
+                score: (ps.score || 0) + ' ' + t('lbl_score', 'очков'),
+                isMe: false,
+                isWinner: false,
+                place: idx + 2
+              });
             });
-          });
+          } else {
+            Object.keys(scMap).filter(p => p !== m.winner).forEach((p, idx) => {
+              places.push({
+                id: p,
+                name: T(m.names && m.names[p] ? m.names[p] : t('def_player')),
+                score: (+scMap[p] || 0) + ' ' + t('lbl_score', 'очков'),
+                isMe: p === pid,
+                isWinner: false,
+                place: idx + 2
+              });
+            });
+          }
         }
         LobbyUI.results({
           title: who,
