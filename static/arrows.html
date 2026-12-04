@@ -1,498 +1,199 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title data-i18n="title">➡️ Стрелки — Arrow Escape</title>
+<meta name="theme-color" content="#07070c">
+<title>Стрелки — Lobby.gg</title>
 <link rel="icon" type="image/svg+xml" href="/games/static/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/games/static/theme.css">
-<link rel="stylesheet" href="/games/static/game-ui.css">
 <style>
-  :root { --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --red:#ff2846; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#07070c; font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,sans-serif; user-select:none; -webkit-user-select:none; color:#fff; }
-  body { display:flex; flex-direction:column; padding:max(8px,var(--sat)) 10px max(8px,var(--sab)); gap:6px; }
-  .top-hud { position:relative; z-index:100002; width:100%; max-width:500px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:6px; flex-shrink:0; }
-  .hud-left, .hud-right { display:flex; align-items:center; gap:6px; flex-shrink:0; }
-  .top-btn { width:auto; margin:0; background:rgba(18,18,24,.88); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,.16); border-radius:999px; padding:8px 14px; min-height:44px; color:#fff; font-size:12px; font-weight:800; text-decoration:none; display:inline-flex; align-items:center; gap:5px; box-shadow:0 4px 14px rgba(0,0,0,.5); cursor:pointer; white-space:nowrap; overflow:visible; }
-  .top-btn::after { display:none; }
-  .hearts-display { display:flex; gap:3px; font-size:16px; line-height:1; }
-  .heart { transition:transform .2s,opacity .2s; }
-  .heart.lost { opacity:.15; transform:scale(.7); filter:grayscale(1); }
-  .level-badge { background:rgba(255,40,70,.2); border:1.5px solid var(--red); border-radius:999px; padding:6px 12px; font-size:11px; font-weight:900; letter-spacing:.4px; text-transform:uppercase; color:#fff; box-shadow:0 0 14px rgba(255,40,70,.45); white-space:nowrap; }
-  .board-wrapper { flex:1; min-height:0; width:100%; max-width:500px; margin:0 auto; display:flex; align-items:center; justify-content:center; }
-  .board-card { background:#0a0a11; border:1px solid rgba(255,40,70,.32); border-radius:22px; padding:6px; width:100%; height:100%; box-shadow:0 20px 60px rgba(0,0,0,.95), 0 0 40px rgba(255,40,70,.18); display:flex; align-items:center; justify-content:center; overflow:hidden; }
-  #gameCanvas { width:100%; height:100%; touch-action:none; cursor:pointer; border-radius:16px; display:block; }
-  .bottom-hud { position:relative; z-index:100002; width:100%; max-width:500px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0; }
-  .langbar { display:inline-flex; gap:2px; align-items:center; margin:0; background:rgba(18,18,24,.88); border:1px solid rgba(255,255,255,.15); border-radius:999px; padding:3px; width:max-content; flex-shrink:0; }
-  .langbar button { width:auto; margin:0; border:0; background:transparent; box-shadow:none; color:#9aa; font:inherit; font-weight:800; font-size:11px; padding:5px 9px; border-radius:999px; cursor:pointer; letter-spacing:.3px; min-height:36px; }
-  .langbar button::after { display:none; }
-  .langbar button.active { background:var(--crimson-deep); color:#fff; box-shadow:0 0 12px rgba(255,40,70,.45); }
-  .corner-tools { display:flex; align-items:center; gap:8px; flex-shrink:0; }
-  .tool { position:relative; width:44px; height:44px; min-width:44px; min-height:44px; margin:0; padding:0; overflow:visible; border-radius:50%; background:rgba(18,18,24,.9); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border:1.5px solid rgba(255,40,70,.45); color:#fff; font-size:18px; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 4px 16px rgba(0,0,0,.5), 0 0 14px rgba(255,40,70,.2); cursor:pointer; transition:transform .12s; }
-  .tool::after { display:none; }
-  .tool:active { transform:scale(.9); }
-  .tool .badge { position:absolute; top:-4px; right:-4px; min-width:17px; height:17px; padding:0 4px; border-radius:9px; background:var(--red); color:#fff; font-size:10px; font-weight:900; display:flex; align-items:center; justify-content:center; box-shadow:0 0 8px rgba(255,40,70,.6); }
-  .modal-overlay { position:fixed; inset:0; z-index:100000; background:rgba(6,6,10,.86); backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px); display:flex; align-items:center; justify-content:center; padding:54px 14px 58px; opacity:0; pointer-events:none; transition:opacity .25s; }
-  .modal-overlay.open { opacity:1; pointer-events:auto; }
-  .modal-card { background:linear-gradient(180deg,rgba(28,28,36,.94),rgba(14,14,19,.98)); border:1px solid var(--border-hi); border-radius:26px; padding:22px 18px; max-width:390px; width:100%; max-height:100%; overflow-y:auto; text-align:center; box-shadow:var(--inner), var(--shadow-lg), 0 0 50px -16px rgba(255,40,70,.28); color:#fff; }
-  .btn-primary { width:100%; background:linear-gradient(135deg,#ff2846,#c40f23); color:#fff; border:0; padding:14px; border-radius:16px; font-weight:900; font-size:15px; letter-spacing:.5px; text-transform:uppercase; cursor:pointer; box-shadow:0 8px 25px rgba(255,40,70,.5); margin-top:16px; min-height:44px; transition:transform .15s; }
-  .btn-primary:active { transform:scale(.96); }
-  .lobby-emoji { font-size:46px; filter:drop-shadow(0 0 18px rgba(255,40,70,.6)); }
-  .lobby h1 { margin:6px 0 2px; font-size:26px; font-weight:900; letter-spacing:1px; font-family:var(--display,system-ui); color:#fff; text-shadow:0 0 18px rgba(255,77,109,.4); } /* без background-clip: эмодзи в заголовке иначе становится белым квадратом */
-  .lobby-sub { color:var(--muted); font-size:12.5px; margin-bottom:14px; font-weight:600; }
-  .rules { text-align:left; list-style:none; padding:0; margin:0 auto 6px; max-width:320px; font-size:12px; color:#e2e8f0; line-height:1.55; display:flex; flex-direction:column; gap:6px; }
-  .rules li { display:flex; gap:8px; align-items:flex-start; background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.08); border-radius:10px; padding:6px 10px; }
-  .diff-lbl { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:1px; margin:14px 0 6px; font-weight:800; }
-  .diff-row { display:flex; gap:6px; max-width:340px; margin:0 auto; }
-  .diff { flex:1; margin:0; width:auto; padding:10px 5px; min-height:44px; border-radius:12px; border:1px solid var(--border-hi); background:rgba(255,255,255,.04); box-shadow:none; color:#cfcfd8; font-weight:800; font-size:12.5px; cursor:pointer; transition:transform .12s, border-color .15s, background .15s; }
-  .diff:active { transform:scale(.97); }
-  .diff::after { display:none; }
-  .diff.on { border-color:var(--red); background:rgba(255,40,70,.18); color:#fff; box-shadow:0 0 14px rgba(255,40,70,.4); }
-  .diff .d { display:block; font-size:10px; color:#889; font-weight:600; margin-top:2px; }
-  .diff.on .d { color:#e9aeb6; }
-  @media (max-width:350px) {
-    .top-btn { padding:6px 10px; font-size:11px; }
-    .hearts-display { font-size:14px; gap:2px; }
-    .level-badge { padding:4px 8px; font-size:10px; }
-    .langbar button { padding:3px 6px; font-size:10px; }
-    .tool { width:44px; height:44px; min-width:44px; font-size:16px; }
+  :root {
+    --bg: #07070c; --panel: rgba(17,16,26,.94); --line: rgba(255,255,255,.11); --text: #f5f4fb; --dim: #9d9bb0;
+    --hot: #ff2e63; --acid: #c6ff3d; --cyan: #3de2ff; --gold: #ffd23f;
+    --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+    --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
   }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  nav, footer, .bottom-nav, #tab-bar, .app-tab-bar { display: none !important; }
+  body::before, body::after { display: none !important; animation: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; width: auto; margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 0;
+    background: none; box-shadow: none; letter-spacing: normal; overflow: visible; transition: transform .12s; }
+  button::after { content: none; }
+  button:not(:disabled):hover { transform: none; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; z-index: 0; }
+
+  /* ── HUD ── */
+  #hud { position: fixed; left: 0; right: 0; top: 0; z-index: 10; display: none; align-items: center; gap: 8px;
+    padding: calc(8px + var(--st)) calc(10px + var(--sr)) 6px calc(10px + var(--sl)); pointer-events: none;
+    background: linear-gradient(180deg, rgba(7,7,12,.95) 40%, rgba(7,7,12,0)); }
+  body.playing #hud { display: flex; }
+  .hb { pointer-events: auto; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; flex: none;
+    background: rgba(255,255,255,.06); border: 1px solid var(--line); font-size: 18px; font-weight: 900; }
+  .hb:active { transform: scale(.9); }
+  .hmid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .lvlab { display: flex; gap: 8px; align-items: center; font-weight: 1000; font-size: 14px; letter-spacing: .04em; }
+  .tier { font-size: 10px; padding: 2px 8px; border-radius: 999px; letter-spacing: .1em; }
+  .tier.easy { background: rgba(198,255,61,.14); color: var(--acid); } .tier.hard { background: rgba(255,170,40,.16); color: #ffb13d; }
+  .tier.super { background: rgba(255,46,99,.18); color: var(--hot); }
+  .hearts { display: flex; gap: 3px; font-size: 17px; line-height: 1; }
+  .heart { transition: transform .2s, opacity .3s, filter .3s; }
+  .heart.lost { opacity: .22; filter: grayscale(1); transform: scale(.8); }
+  .heart.breaking { animation: hbreak .55s ease both; }
+  @keyframes hbreak { 0% { transform: scale(1); } 25% { transform: scale(1.5) rotate(-12deg); } 60% { transform: scale(.7) rotate(10deg); opacity: .6; } 100% { transform: scale(.8); opacity: .22; filter: grayscale(1); } }
+
+  #bar { position: fixed; left: 50%; bottom: calc(14px + var(--sb)); transform: translateX(-50%); z-index: 10; display: none; gap: 10px; }
+  body.playing #bar { display: flex; }
+  .bb { height: 48px; min-width: 48px; padding: 0 16px; border-radius: 15px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: rgba(20,19,30,.92); border: 1px solid var(--line); font-weight: 900; font-size: 15px; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+  .bb:active { transform: scale(.92); }
+  .bb .n { font-size: 12px; color: var(--gold); }
+  #prog { position: fixed; left: calc(12px + var(--sl)); right: calc(12px + var(--sr)); top: calc(60px + var(--st)); z-index: 9; height: 3px; border-radius: 3px;
+    background: rgba(255,255,255,.07); display: none; overflow: hidden; }
+  body.playing #prog { display: block; }
+  #progFill { height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), var(--acid)); transition: width .25s; }
+
+  /* ── экраны ── */
+  .screen { position: fixed; inset: 0; z-index: 20; display: none; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: calc(14px + var(--st)) calc(16px + var(--sr)) calc(24px + var(--sb)) calc(16px + var(--sl)); background: var(--bg); }
+  .screen.on { display: block; }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .top h2 { margin: 0; font-size: 22px; font-weight: 1000; text-transform: uppercase; letter-spacing: .05em; }
+  .back { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: rgba(255,255,255,.05); font-weight: 800; font-size: 14px; text-decoration: none; color: var(--text); }
+  #home { background: radial-gradient(80% 50% at 50% 105%, rgba(255,46,99,.2), transparent 60%), radial-gradient(60% 40% at 85% 0%, rgba(61,226,255,.16), transparent 60%), var(--bg); }
+  .logo { margin: 7vh 0 0; text-align: center; }
+  .logo h1 { margin: 0; font-family: var(--display, system-ui); font-size: clamp(44px, 14vw, 110px); font-weight: 1000; line-height: .9; letter-spacing: -.02em;
+    color: var(--text); text-shadow: 4px 4px 0 var(--hot), 8px 8px 0 rgba(0,0,0,.55); transform: rotate(-4deg); }
+  .logo p { color: var(--dim); max-width: 330px; margin: 18px auto 0; font-size: 15px; line-height: 1.45; }
+  #nextPrev { display: block; margin: 26px auto 0; width: 132px; height: 132px; border-radius: 26px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+  .cta { display: block; margin: 18px auto 0; min-width: 230px; padding: 17px 30px; border-radius: 17px; font-weight: 1000; font-size: 19px; letter-spacing: .05em;
+    text-transform: uppercase; color: #0a0a10; background: var(--acid); box-shadow: 0 6px 0 #6f9a17, 0 0 30px rgba(198,255,61,.3); }
+  .cta:active { transform: translateY(4px); box-shadow: 0 2px 0 #6f9a17; }
+  .row2 { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+  .sub { padding: 12px 20px; border-radius: 14px; font-weight: 800; border: 1px solid var(--line); background: rgba(255,255,255,.05); }
+  .htop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .langbar { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(18,18,26,.9); border: 1px solid var(--line); }
+  .langbar button { font-weight: 800; font-size: 11px; padding: 0 9px; min-height: 36px; border-radius: 999px; color: var(--dim); letter-spacing: .03em; }
+  .langbar button.active { background: var(--hot); color: #fff; box-shadow: 0 0 12px rgba(255,46,99,.45); }
+  .count { text-align: center; color: var(--dim); font-size: 13px; margin-top: 16px; }
+
+  .tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 10px; margin-top: 16px; }
+  .tile { position: relative; aspect-ratio: 1; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.035); overflow: hidden; display: block; padding: 0; }
+  .tile canvas { width: 100%; height: 100%; display: block; }
+  .tile .num { position: absolute; left: 7px; top: 5px; font-size: 12px; font-weight: 1000; text-shadow: 0 1px 3px #000; }
+  .tile .st { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 11px; color: var(--gold); text-shadow: 0 1px 3px #000; }
+  .tile.locked { opacity: .35; }
+  .tile.cur { border-color: var(--acid); box-shadow: 0 0 0 2px rgba(198,255,61,.25); }
+  .agrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-top: 16px; }
+  .acard { border-radius: 18px; border: 1px solid var(--line); background: rgba(255,255,255,.035); padding: 10px; text-align: center; }
+  .acard canvas { width: 100%; aspect-ratio: 1; display: block; }
+  .acard b { display: block; margin-top: 6px; font-size: 13px; }
+  .empty { color: var(--dim); text-align: center; margin-top: 30px; }
+
+  #modal { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; background: rgba(7,7,12,.55); padding: 16px; }
+  #modal.win { place-items: end center; background: linear-gradient(180deg, rgba(7,7,12,0) 45%, rgba(7,7,12,.7)); padding-bottom: calc(16px + var(--sb)); }
+  #modal.on { display: grid; }
+  .card { width: min(360px, 100%); border-radius: 24px; padding: 22px 20px 18px; background: var(--panel); border: 1px solid var(--line); text-align: center;
+    box-shadow: 0 24px 70px rgba(0,0,0,.6); animation: up .35s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes up { from { transform: translateY(30px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+  .card h3 { margin: 0; font-size: 26px; font-weight: 1000; text-transform: uppercase; }
+  .card .pname { color: var(--acid); font-size: 15px; font-weight: 800; margin-top: 4px; }
+  .stars { display: flex; justify-content: center; gap: 8px; margin: 14px 0 2px; font-size: 34px; }
+  .stars span { filter: grayscale(1); opacity: .25; }
+  .stars span.on { filter: none; opacity: 1; animation: pop .45s cubic-bezier(.2,1.7,.4,1) both; }
+  @keyframes pop { from { transform: scale(.2) rotate(-25deg); } to { transform: none; } }
+  .card .btns { display: grid; gap: 10px; margin-top: 16px; }
+  .card .btns .cta { margin: 0; min-width: 0; padding: 14px; font-size: 17px; }
+  .card .btns > * { margin: 0 !important; }
+  .card .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card .pair .sub { padding: 12px 8px; }
+  .card p { color: var(--dim); margin: 8px 0 0; font-size: 14px; }
+  #toast { position: fixed; left: 50%; bottom: calc(80px + var(--sb)); transform: translateX(-50%); z-index: 15; padding: 9px 16px; border-radius: 999px;
+    background: rgba(0,0,0,.72); border: 1px solid var(--line); font-size: 13px; font-weight: 700; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+  #toast.on { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .card, .stars span.on, .heart.breaking { animation: none; } .logo h1 { transform: none; } }
 </style>
 </head>
 <body>
-  <div class="top-hud">
-    <div class="hud-left">
-      <a href="/games/" class="top-back btn-back" data-i18n="nav_games">‹ Игры</a>
-      <button type="button" onclick="restartLevel()" class="top-btn btn-restart" data-i18n="restart">🔄 Заново</button>
-    </div>
-    <div class="hud-right">
-      <div class="hearts-display" id="heartsDisplay"><span class="heart">❤️</span><span class="heart">❤️</span><span class="heart">❤️</span></div>
-      <div class="level-badge" id="levelLabel" data-i18n="level">УРОВЕНЬ 1</div>
-    </div>
+<canvas id="cv" aria-label="board"></canvas>
+
+<div id="hud">
+  <button class="hb" id="bLevels" type="button" aria-label="levels">☰</button>
+  <div class="hmid">
+    <div class="lvlab"><span id="hLvl">Lv. 1</span><span class="tier easy" id="hTier">EASY</span></div>
+    <div class="hearts" id="hHearts" aria-live="polite"></div>
   </div>
-  <div class="board-wrapper"><div class="board-card"><canvas id="gameCanvas"></canvas></div></div>
-  <div class="bottom-hud">
-    <div class="langbar" id="langbar"><button type="button" data-lang="uk">УКР</button><button type="button" data-lang="ru">РУС</button><button type="button" data-lang="en">ENG</button><button type="button" data-lang="de">DEU</button></div>
-    <div class="corner-tools">
-      <button type="button" class="tool" title="Подсказка" data-i18n-title="hint_btn" onclick="useHint()">💡<span class="badge" id="hintCount">3</span></button>
-      <button type="button" class="tool" title="По центру" data-i18n-title="center_btn" onclick="resetCamera()">🎯</button>
-    </div>
+  <button class="hb" id="bRestart" type="button" aria-label="restart">↻</button>
+</div>
+<div id="prog"><div id="progFill"></div></div>
+<div id="bar">
+  <button class="bb" id="bHint" type="button"><span>💡</span><span class="n" id="hHints">3</span></button>
+  <button class="bb" id="bFit" type="button" aria-label="fit">⤢</button>
+</div>
+<div id="toast"></div>
+
+<section class="screen on" id="home">
+  <div class="htop"><a class="back" href="/games/" data-i18n="back">‹ Игры</a>
+    <div class="langbar" id="langbar"><button type="button" data-lang="uk">УКР</button><button type="button" data-lang="ru">РУС</button><button type="button" data-lang="en">ENG</button><button type="button" data-lang="de">DEU</button></div></div>
+  <div class="logo">
+    <h1 data-i18n="logo">СТРЕЛКИ</h1>
+    <p data-i18n="pitch">Тапни линию — она улетит по стрелке. Врежется в другую — минус сердце. Убери все линии и собери картинку.</p>
   </div>
+  <canvas id="nextPrev" width="264" height="264"></canvas>
+  <button class="cta" id="bPlay" type="button"></button>
+  <div class="row2">
+    <button class="sub" id="bToLevels" type="button" data-i18n="levels">Уровни</button>
+    <button class="sub" id="bAlbum" type="button" data-i18n="album">Альбом</button>
+  </div>
+  <div class="count" id="homeCount"></div>
+</section>
 
-  <div class="modal-overlay open" id="lobby"><div class="modal-card lobby">
-    <div class="lobby-emoji">🧩</div>
-    <h1 data-i18n="lobby_title">СТРЕЛКИ</h1>
-    <div class="lobby-sub" data-i18n="lobby_sub">Arrow Escape — разбери неон-лабиринт</div>
-    <ul class="rules">
-      <li data-i18n="rule_1">🔴 <span>Тапни стрелку — она вылетит в свою сторону.</span></li>
-      <li data-i18n="rule_2">⛔ <span>Если перед головой другая линия — затор (−❤️).</span></li>
-      <li data-i18n="rule_3">🎯 <span>Начинай с тех, у кого путь к краю свободен.</span></li>
-      <li data-i18n="rule_4">🤏 <span>Щипок — зум, палец — двигать поле.</span></li>
-    </ul>
-    <div class="diff-lbl" data-i18n="diff_lbl">Сложность</div>
-    <div class="diff-row">
-      <button class="diff on" onclick="setDiff('easy',this)"><span data-i18n="diff_easy">Лёгкий</span><span class="d" data-i18n="diff_easy_sub">малое поле</span></button>
-      <button class="diff" onclick="setDiff('medium',this)"><span data-i18n="diff_med">Средний</span><span class="d" data-i18n="diff_med_sub">×1.5</span></button>
-      <button class="diff" onclick="setDiff('hard',this)"><span data-i18n="diff_hard">Тяжёлый</span><span class="d" data-i18n="diff_hard_sub">×2-3</span></button>
-    </div>
-    <button class="btn-primary" onclick="startGame()" data-i18n="play_btn">▶ Играть</button>
-  </div></div>
+<section class="screen" id="levels">
+  <div class="top"><button class="hb" id="bLvBack" type="button" aria-label="back">‹</button><h2 data-i18n="levels">Уровни</h2></div>
+  <div class="tgrid" id="lvGrid"></div>
+</section>
 
-  <div class="modal-overlay" id="winModal"><div class="modal-card">
-    <div style="font-size:12px;font-weight:900;color:#22c55e;text-transform:uppercase;letter-spacing:1px" data-i18n="win_title">Лабиринт разобран!</div>
-    <div style="font-size:42px;margin:12px 0">⭐⭐⭐</div>
-    <div style="font-size:13px;color:#9aa;margin-bottom:16px" data-i18n="win_sub">Все стрелки вылетели без коллизий.</div>
-    <button class="btn-primary" style="background:linear-gradient(135deg,#22c55e,#16a34a)" onclick="nextLevel()" data-i18n="next_btn">Следующий →</button>
-  </div></div>
-  <div class="modal-overlay" id="loseModal"><div class="modal-card">
-    <div style="font-size:12px;font-weight:900;color:#ef4444;text-transform:uppercase;letter-spacing:1px" data-i18n="lose_title">Затор!</div>
-    <div style="font-size:42px;margin:12px 0">💔</div>
-    <div style="font-size:13px;color:#9aa;margin-bottom:16px" data-i18n="lose_sub">3 коллизии. Убирай сначала стрелки, у кого перед головой свободно.</div>
-    <button class="btn-primary" onclick="restartLevel()" data-i18n="again_btn">Ещё раз 🔄</button>
-  </div></div>
+<section class="screen" id="album">
+  <div class="top"><button class="hb" id="bAlBack" type="button" aria-label="back">‹</button><h2 data-i18n="album">Альбом</h2></div>
+  <div class="agrid" id="alGrid"></div>
+</section>
 
-  <script src="/games/static/i18n_common.js"></script>
-  <script src="/games/static/ui.js"></script>
-  <script src="/games/static/arcade_fx.js"></script>
-  <script src="/games/static/sfx.js"></script>
-  <script src="/games/static/reconnect.js"></script>
-  <script>
+<div id="modal"><div class="card" id="mCard"></div></div>
 
+<script src="/games/static/sfx.js"></script>
+<script src="/games/static/arcade_fx.js"></script>
+<script src="/games/static/arrows/gen.js"></script>
+<script>
   const UI = {
-    uk: {
-      "title": "➡️ Стрілки — Arrow Escape",
-      "nav_games": "‹ Ігри",
-      "level": "РІВЕНЬ",
-      "restart": "🔄 Знову",
-      "hint_btn": "Підказка",
-      "center_btn": "По центру",
-      "lobby_title": "СТРІЛКИ",
-      "lobby_sub": "Arrow Escape — розбери неон-лабіринт",
-      "rule_1": "🔴 <span>Тапни стрілку — вона вилетить у свій бік.</span>",
-      "rule_2": "⛔ <span>Якщо перед головою інша лінія — затор (−❤️).</span>",
-      "rule_3": "🎯 <span>Починай з тих, у кого шлях до краю вільний.</span>",
-      "rule_4": "🤏 <span>Щипок — зум, палець — рухати поле.</span>",
-      "diff_lbl": "Складність",
-      "diff_easy": "Легкий",
-      "diff_easy_sub": "мале поле",
-      "diff_med": "Середній",
-      "diff_med_sub": "×1.5",
-      "diff_hard": "Важкий",
-      "diff_hard_sub": "×2-3",
-      "play_btn": "▶ Грати",
-      "win_title": "Лабіринт розібрано!",
-      "win_sub": "Усі стрілки вилетіли без колізій.",
-      "next_btn": "Далі →",
-      "lose_title": "Затор!",
-      "lose_sub": "3 колізії. Прибирай спочатку стрілки, у яких перед головою вільно.",
-      "again_btn": "Ще раз 🔄",
-      "best_lbl": "Рекорд"
-    },
-    ru: {
-      "title": "➡️ Стрелки — Arrow Escape",
-      "nav_games": "‹ Игры",
-      "level": "УРОВЕНЬ",
-      "restart": "🔄 Заново",
-      "hint_btn": "Подсказка",
-      "center_btn": "По центру",
-      "lobby_title": "СТРЕЛКИ",
-      "lobby_sub": "Arrow Escape — разбери неон-лабиринт",
-      "rule_1": "🔴 <span>Тапни стрелку — она вылетит в свою сторону.</span>",
-      "rule_2": "⛔ <span>Если перед головой другая линия — затор (−❤️).</span>",
-      "rule_3": "🎯 <span>Начинай с тех, у кого путь к краю свободен.</span>",
-      "rule_4": "🤏 <span>Щипок — зум, палец — двигать поле.</span>",
-      "diff_lbl": "Сложность",
-      "diff_easy": "Лёгкий",
-      "diff_easy_sub": "малое поле",
-      "diff_med": "Средний",
-      "diff_med_sub": "×1.5",
-      "diff_hard": "Тяжёлый",
-      "diff_hard_sub": "×2-3",
-      "play_btn": "▶ Играть",
-      "win_title": "Лабиринт разобран!",
-      "win_sub": "Все стрелки вылетели без коллизий.",
-      "next_btn": "Дальше →",
-      "lose_title": "Затор!",
-      "lose_sub": "3 коллизии. Убирай сначала стрелки, у кого перед головой свободно.",
-      "again_btn": "Ещё раз 🔄",
-      "best_lbl": "Рекорд"
-    },
-    en: {
-      "title": "➡️ Arrows — Arrow Escape",
-      "nav_games": "‹ Games",
-      "level": "LEVEL",
-      "restart": "🔄 Reset",
-      "hint_btn": "Hint",
-      "center_btn": "Center view",
-      "lobby_title": "ARROWS",
-      "lobby_sub": "Arrow Escape — clear the neon maze",
-      "rule_1": "🔴 <span>Tap an arrow — it flies in its direction.</span>",
-      "rule_2": "⛔ <span>If the path is blocked — crash (−❤️).</span>",
-      "rule_3": "🎯 <span>Start with arrows that have a clear path out.</span>",
-      "rule_4": "🤏 <span>Pinch to zoom, drag to pan.</span>",
-      "diff_lbl": "Difficulty",
-      "diff_easy": "Easy",
-      "diff_easy_sub": "small board",
-      "diff_med": "Medium",
-      "diff_med_sub": "×1.5",
-      "diff_hard": "Hard",
-      "diff_hard_sub": "×2-3",
-      "play_btn": "▶ Play",
-      "win_title": "Maze cleared!",
-      "win_sub": "All arrows escaped without collisions.",
-      "next_btn": "Next →",
-      "lose_title": "Crash!",
-      "lose_sub": "3 collisions. Clear arrows with an open path first.",
-      "again_btn": "Try again 🔄",
-      "best_lbl": "Best"
-    },
-    de: {
-      "title": "➡️ Pfeile — Arrow Escape",
-      "nav_games": "‹ Spiele",
-      "level": "LEVEL",
-      "restart": "🔄 Neu",
-      "hint_btn": "Tipp",
-      "center_btn": "Zentrieren",
-      "lobby_title": "PFEILE",
-      "lobby_sub": "Arrow Escape — räume das Neon-Labyrinth",
-      "rule_1": "🔴 <span>Tippe einen Pfeil an — er fliegt los.</span>",
-      "rule_2": "⛔ <span>Ist der Weg blockiert — Crash (−❤️).</span>",
-      "rule_3": "🎯 <span>Starte mit Pfeilen, deren Weg zum Rand frei ist.</span>",
-      "rule_4": "🤏 <span>Zwei Finger zum Zoomen, ziehen zum Bewegen.</span>",
-      "diff_lbl": "Stufe",
-      "diff_easy": "Leicht",
-      "diff_easy_sub": "kleines Feld",
-      "diff_med": "Mittel",
-      "diff_med_sub": "×1.5",
-      "diff_hard": "Schwer",
-      "diff_hard_sub": "×2-3",
-      "play_btn": "▶ Spielen",
-      "win_title": "Labyrinth gelöst!",
-      "win_sub": "Alle Pfeile sind ohne Crash entkommen.",
-      "next_btn": "Weiter →",
-      "lose_title": "Crash!",
-      "lose_sub": "3 Kollisionen. Nimm zuerst Pfeile mit freier Bahn.",
-      "again_btn": "Nochmal 🔄",
-      "best_lbl": "Rekord"
-    }
+    ru: { back: "‹ Игры", logo: "СТРЕЛКИ", pitch: "Тапни линию — она улетит по стрелке. Врежется в другую — минус сердце. Убери все линии и собери картинку.",
+      levels: "Уровни", album: "Альбом", play: "Играть · ур. {n}", again_all: "Пройти заново", collected: "Собрано картинок: {a} из {b}",
+      easy: "EASY", hard: "HARD", super: "SUPER HARD", win: "Готово!", lose: "Сердца кончились", lose_sub: "Картинка ждёт — попробуй ещё раз.",
+      next: "Дальше", retry: "Ещё раз", to_levels: "Уровни", to_album: "В альбом", hint_none: "Подсказки кончились", empty_album: "Пока пусто — пройди первый уровень.",
+      zoom_tip: "Щипок или колесо — зум, тащи — двигать поле", locked: "Сначала пройди предыдущий" },
+    uk: { back: "‹ Ігри", logo: "СТРІЛКИ", pitch: "Тапни лінію — вона полетить за стрілкою. Вріжеться в іншу — мінус серце. Прибери всі лінії й збери картинку.",
+      levels: "Рівні", album: "Альбом", play: "Грати · рів. {n}", again_all: "Пройти знову", collected: "Зібрано картинок: {a} з {b}",
+      easy: "EASY", hard: "HARD", super: "SUPER HARD", win: "Готово!", lose: "Серця скінчилися", lose_sub: "Картинка чекає — спробуй ще раз.",
+      next: "Далі", retry: "Ще раз", to_levels: "Рівні", to_album: "До альбому", hint_none: "Підказки скінчилися", empty_album: "Поки порожньо — пройди перший рівень.",
+      zoom_tip: "Щипок або коліщатко — зум, тягни — рухати поле", locked: "Спершу пройди попередній" },
+    en: { back: "‹ Games", logo: "ARROWS", pitch: "Tap a line and it flies off along its arrow. Hit another line and you lose a heart. Clear them all to reveal the picture.",
+      levels: "Levels", album: "Album", play: "Play · lv. {n}", again_all: "Play again", collected: "Pictures collected: {a} of {b}",
+      easy: "EASY", hard: "HARD", super: "SUPER HARD", win: "Done!", lose: "Out of hearts", lose_sub: "The picture is waiting — try again.",
+      next: "Next", retry: "Retry", to_levels: "Levels", to_album: "To album", hint_none: "No hints left", empty_album: "Empty for now — clear the first level.",
+      zoom_tip: "Pinch or wheel to zoom, drag to move", locked: "Clear the previous level first" },
+    de: { back: "‹ Spiele", logo: "PFEILE", pitch: "Tippe eine Linie an — sie fliegt in Pfeilrichtung davon. Trifft sie eine andere, verlierst du ein Herz. Räum alle weg und deck das Bild auf.",
+      levels: "Level", album: "Album", play: "Spielen · Lv. {n}", again_all: "Nochmal spielen", collected: "Gesammelte Bilder: {a} von {b}",
+      easy: "EASY", hard: "HARD", super: "SUPER HARD", win: "Geschafft!", lose: "Keine Herzen mehr", lose_sub: "Das Bild wartet — versuch es nochmal.",
+      next: "Weiter", retry: "Nochmal", to_levels: "Level", to_album: "Zum Album", hint_none: "Keine Tipps mehr", empty_album: "Noch leer — schaff das erste Level.",
+      zoom_tip: "Zwei Finger oder Mausrad zum Zoomen, ziehen zum Verschieben", locked: "Erst das vorige Level schaffen" },
   };
-  let LANG = localStorage.getItem('jg_lang') || 'ru';
-  if (!UI[LANG]) LANG = 'ru';
-  function t(k) { return UI[LANG] && UI[LANG][k] !== undefined ? UI[LANG][k] : (UI.ru[k] || k); }
-  function applyUI() {
-    document.documentElement.lang = LANG;
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-      const v = t(el.dataset.i18n);
-      if (typeof v !== 'string') return;
-      if (el.tagName.toLowerCase() === 'li') el.innerHTML = v;
-      else if (el.tagName.toLowerCase() === 'title') document.title = v;
-      else el.textContent = v;
-    });
-    document.querySelectorAll('[data-i18n-title]').forEach(el => el.title = t(el.dataset.i18nTitle));
-    document.querySelectorAll('#langbar button').forEach(b => b.classList.toggle('active', b.dataset.lang === LANG));
-    const lbl = document.getElementById('levelLabel');
-    if (lbl) lbl.textContent = t('level') + ' ' + (currentLvlIdx + 1);
-    if (window.ArcadeFX) ArcadeFX.refreshI18n(LANG);
-  }
-
-  const DIRS=[{dx:0,dy:-1,name:'up'},{dx:1,dy:0,name:'right'},{dx:0,dy:1,name:'down'},{dx:-1,dy:0,name:'left'}];
-  function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-  const dname=(dx,dy)=>DIRS.find(d=>d.dx===dx&&d.dy===dy).name;
-
-  // Решаемость ТОЧНО по правилу игры: перед головой пусто ИЛИ своя же клетка -> снимаемо.
-  // решаемость по правилу "ВСЯ ЛИНИЯ до края чиста" (снять можно только если путь пуст = не во что влететь)
-  function solvableGame(snakes,cols,rows){
-    let al=snakes.map(s=>({dir:s.dir,tiles:s.tiles}));
-    let g=al.length*al.length+9;
-    while(al.length&&g-->0){
-      const occ=new Map(); al.forEach(s=>s.tiles.forEach(t=>occ.set(t.x+','+t.y,s)));
-      const i=al.findIndex(s=>{const d=DIRS.find(d=>d.name===s.dir);let cx=s.tiles[0].x+d.dx,cy=s.tiles[0].y+d.dy;while(cx>=0&&cx<cols&&cy>=0&&cy<rows){const o=occ.get(cx+','+cy);if(o&&o!==s)return false;cx+=d.dx;cy+=d.dy;}return true;});
-      if(i<0)return false; al.splice(i,1);
-    }
-    return !al.length;
-  }
-
-  // Генератор: ОБРАТНАЯ сборка по порядку снятия (forward-peel) со СЛУЧАЙНЫМИ направлениями. Все клетки
-  // «present». Пока есть клетки: берём клетку с ЧИСТОЙ прямой линией к краю (среди present) — это следующая
-  // на снятие; даём ей случайное из чистых направлений (=> запутанность, не сектора), растим тело назад.
-  // Порядок создания = валидный порядок снятия. Гарантии: 100% заливки, всегда решаемо, НИ ОДНА не смотрит
-  // в лицо (у снимаемой первой линия чиста => встречной быть не может), наконечник строго по линии.
-  function genLevel(cols,rows,mask,minLen,maxLen){
-    const inMask=(x,y)=>x>=0&&x<cols&&y>=0&&y<rows&&mask[y][x]===1;
-    const present=new Set();
-    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)if(inMask(x,y))present.add(x+','+y);
-    const snakes=[];
-    const clear=(hx,hy,dx,dy)=>{ let cx=hx+dx,cy=hy+dy; while(cx>=0&&cx<cols&&cy>=0&&cy<rows){ if(present.has(cx+','+cy))return false; cx+=dx;cy+=dy; } return true; };
-    let guard=cols*rows*4;
-    while(present.size&&guard-->0){
-      const pool=shuffle([...present]); let chosen=null, fallback=null;
-      for(const key of pool){ const p=key.split(','),hx=+p[0],hy=+p[1];
-        const dirs=DIRS.filter(d=>clear(hx,hy,d.dx,d.dy)); if(!dirs.length)continue;
-        const wb=dirs.filter(d=>present.has((hx-d.dx)+','+(hy-d.dy)));
-        if(wb.length){ chosen={hx,hy,d:wb[Math.floor(Math.random()*wb.length)]}; break; }
-        if(!fallback)fallback={hx,hy,d:dirs[Math.floor(Math.random()*dirs.length)]};
-      }
-      if(!chosen)chosen=fallback; if(!chosen)break;
-      const hx=chosen.hx,hy=chosen.hy,d=chosen.d;
-      const tiles=[{x:hx,y:hy}]; present.delete(hx+','+hy);
-      const sbx=hx-d.dx, sby=hy-d.dy;   // 1й сегмент СТРОГО за головой => выравнивание; нет клетки => остаётся точкой
-      const target=minLen+Math.floor(Math.random()*(maxLen-minLen+1));
-      if(present.has(sbx+','+sby)&&target>1){
-        tiles.push({x:sbx,y:sby}); present.delete(sbx+','+sby); let cx=sbx,cy=sby,pdx=-d.dx,pdy=-d.dy;
-        while(tiles.length<target){
-          let ord=[{dx:pdx,dy:pdy}];
-          if(pdx!==0)ord.push({dx:0,dy:1},{dx:0,dy:-1}); else ord.push({dx:1,dy:0},{dx:-1,dy:0});
-          if(Math.random()<0.5)ord=[ord[0]].concat(shuffle(ord.slice(1)));
-          let moved=false;
-          for(const o of ord){ const nx=cx+o.dx,ny=cy+o.dy,k=nx+','+ny; if(present.has(k)){ tiles.push({x:nx,y:ny}); present.delete(k); cx=nx;cy=ny;pdx=o.dx;pdy=o.dy; moved=true; break; } }
-          if(!moved)break;
-        }
-      }
-      snakes.push({dir:d.name,tiles});
-    }
-    // добор редких точек: в хвост змейки len>=2 (безопасно — клетка снимется раньше) + безопасное домино
-    const rm=s=>snakes.splice(snakes.indexOf(s),1);
-    const tailOf=s=>s.tiles[s.tiles.length-1];
-    const clearOf=(hx,hy,dx,dy,ex)=>{ const occ=new Set(); for(const o of snakes){ if(ex.includes(o))continue; for(const t of o.tiles)occ.add(t.x+','+t.y); } let cx=hx+dx,cy=hy+dy; while(cx>=0&&cx<cols&&cy>=0&&cy<rows){ if(occ.has(cx+','+cy))return false; cx+=dx;cy+=dy; } return true; };
-    for(let it=0;it<5;it++){
-      let changed=true;
-      while(changed){ changed=false;
-        for(const s of snakes.slice()){ if(s.tiles.length!==1)continue; const D=s.tiles[0];
-          for(const d of DIRS){ const nx=D.x+d.dx,ny=D.y+d.dy;
-            const host=snakes.find(o=>o!==s&&o.tiles.length>=2&&tailOf(o).x===nx&&tailOf(o).y===ny);
-            if(host){ host.tiles.push({x:D.x,y:D.y}); rm(s); changed=true; break; }
-          }
-          if(changed)break;
-        }
-      }
-      for(const a of snakes.slice()){ if(a.tiles.length!==1)continue; const A=a.tiles[0];
-        for(const d of DIRS){ const bx=A.x+d.dx,by=A.y+d.dy; const b=snakes.find(o=>o!==a&&o.tiles.length===1&&o.tiles[0].x===bx&&o.tiles[0].y===by);
-          if(!b)continue;
-          if(clearOf(A.x,A.y,A.x-bx,A.y-by,[a,b])){ a.tiles=[{x:A.x,y:A.y},{x:bx,y:by}]; a.dir=dname(A.x-bx,A.y-by); rm(b); break; }
-          if(clearOf(bx,by,bx-A.x,by-A.y,[a,b])){ a.tiles=[{x:bx,y:by},{x:A.x,y:A.y}]; a.dir=dname(bx-A.x,by-A.y); rm(b); break; }
-        }
-      }
-    }
-    // финальный добор одиночек: цепляем к соседней змейке (хвост / голова) с проверкой решаемости и «не в лицо»
-    const hHit=(P,Q)=>{ const dd=DIRS.find(z=>z.name===P.dir); let cx=P.tiles[0].x+dd.dx,cy=P.tiles[0].y+dd.dy; while(cx>=0&&cx<cols&&cy>=0&&cy<rows){ if(cx===Q.tiles[0].x&&cy===Q.tiles[0].y)return true; cx+=dd.dx;cy+=dd.dy; } return false; };
-    const facesAny=host=>{ for(const o of snakes){ if(o===host)continue; if(hHit(host,o)&&hHit(o,host))return true; } return false; };
-    for(let pass=0;pass<20;pass++){ const dots=snakes.filter(s=>s.tiles.length===1); if(!dots.length)break; let prog=false;
-      for(const s of dots){ let fixed=false; const D=s.tiles[0];
-        for(const d of DIRS){ const nx=D.x+d.dx,ny=D.y+d.dy;
-          const host=snakes.find(o=>o!==s&&o.tiles.length>=2&&((tailOf(o).x===nx&&tailOf(o).y===ny)||(o.tiles[0].x===nx&&o.tiles[0].y===ny)));
-          if(!host)continue;
-          const tailHit=tailOf(host).x===nx&&tailOf(host).y===ny;
-          const snap=host.tiles.slice(), od=host.dir;
-          if(tailHit)host.tiles.push({x:D.x,y:D.y}); else{ host.tiles.unshift({x:D.x,y:D.y}); host.dir=dname(D.x-nx,D.y-ny); }
-          rm(s);
-          if(solvableGame(snakes,cols,rows)&&!facesAny(host)){ prog=true; fixed=true; break; }
-          host.tiles=snap; host.dir=od; snakes.push(s);
-        }
-        if(fixed)break;
-      }
-      if(!prog)break;
-    }
-    const total=mask.flat().filter(v=>v===1).length, filled=snakes.reduce((s,k)=>s+k.tiles.length,0);
-    return {cols,rows,snakes,filled,total};
-  }
-  function genBest(cols,rows,mask,minLen,maxLen){ return genLevel(cols,rows,mask,minLen,maxLen); } // 100% заливка by construction
-
-  // ===== ФИГУРЫ (выпуклые/скруглённые => 0 «точек», 100% заливки) + прогрессия =====
-  function mask_from(w,h,fn){const m=[];for(let y=0;y<h;y++){const r=[];for(let x=0;x<w;x++)r.push(fn(x,y)?1:0);m.push(r);}return m;}
-  function box(w,h){return Array.from({length:h},()=>Array(w).fill(1));}
-  function circle(n){const c=(n-1)/2;return mask_from(n,n,(x,y)=>((x-c)/(n/2))**2+((y-c)/(n/2))**2<=1.02);}
-  function ellipse(w,h){const cx=(w-1)/2,cy=(h-1)/2;return mask_from(w,h,(x,y)=>((x-cx)/(w/2))**2+((y-cy)/(h/2))**2<=1.02);}
-  function octagon(n){const c=(n-1)/2,cut=n*0.62;return mask_from(n,n,(x,y)=>Math.abs(x-c)+Math.abs(y-c)<=cut);}
-  function hexagon(w,h){return mask_from(w,h,(x,y)=>{const cut=Math.max(0,(Math.abs(y-(h-1)/2)-h*0.18))*1.1;return x>=cut&&x<w-cut;});}
-  function rrect(w,h){const r=Math.floor(Math.min(w,h)/4);return mask_from(w,h,(x,y)=>{const cx=Math.min(x,w-1-x),cy=Math.min(y,h-1-y);return !(cx<r&&cy<r&&(r-cx)**2+(r-cy)**2>r*r);});}
-  const SHAPES=[
-    sc=>box(Math.round(12*sc),Math.round(16*sc)),
-    sc=>rrect(Math.round(15*sc),Math.round(19*sc)),
-    sc=>circle(Math.round(15*sc)),
-    sc=>ellipse(Math.round(17*sc),Math.round(13*sc)),
-    sc=>octagon(Math.round(16*sc)),
-    sc=>hexagon(Math.round(16*sc),Math.round(14*sc)),
-  ];
-  const NLEV=30;
-  let difficulty='easy';
-  const DIFF={easy:1.0, medium:1.35, hard:1.7};
-  function shapeMask(i){ const tier=Math.min(4,Math.floor(i/6)); const sc=(1.0+tier*0.06)*DIFF[difficulty]; return SHAPES[i%SHAPES.length](sc); }
-  const levelCache={};
-  function getLevel(i){
-    i=((i%NLEV)+NLEV)%NLEV;
-    if(levelCache[i])return levelCache[i];
-    const m=shapeMask(i), maxLen=14+Math.min(14,Math.floor(i/2));  // ДЛИННЫЕ вьющиеся змейки => края = тела змей, а не стены голов; сохраняет 100% + запутанность
-    let lvl=genLevel(m[0].length,m.length,m,4,maxLen);
-    let guard=8; while(!solvableGame(lvl.snakes,lvl.cols,lvl.rows)&&guard-->0) lvl=genLevel(m[0].length,m.length,m,4,maxLen); // страховка (по конструкции всегда решаемо)
-    levelCache[i]=lvl; return lvl;
-  }
-
-  // ===== СОСТОЯНИЕ =====
-  const CELL=100;
-  const LINE='#ff2e4d', LINE_HI='#3affa0', LINE_BLOCK='#ffd23f', BG='#0a0a11';
-  let currentLvlIdx=0, activeLevel=null, hearts=3, hints=3, started=false;
-  let canvas, ctx, dpr=1;
-  let cam={scale:1,tx:0,ty:0,min:.3,max:6};
-
-  function initGame(){ canvas=document.getElementById('gameCanvas'); ctx=canvas.getContext('2d'); window.addEventListener('resize',onResize); setupInput(); dpr=window.devicePixelRatio||1; requestAnimationFrame(loop); }
-  function setDiff(d,btn){ difficulty=d; document.querySelectorAll('.diff').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); }
-  function startGame(){ Object.keys(levelCache).forEach(k=>delete levelCache[k]); document.getElementById('lobby').classList.remove('open'); started=true; loadLevel(0); }
-  function onResize(){ dpr=window.devicePixelRatio||1; const r=canvas.getBoundingClientRect(); canvas.width=Math.max(1,Math.round(r.width*dpr)); canvas.height=Math.max(1,Math.round(r.height*dpr)); resetCamera(); }
-  function resetCamera(){ if(!activeLevel)return; const bw=activeLevel.cols*CELL,bh=activeLevel.rows*CELL; const s=Math.min(canvas.width/bw,canvas.height/bh)*0.92; cam.min=s*0.55; cam.max=s*6; cam.scale=s; cam.tx=(canvas.width-bw*s)/2; cam.ty=(canvas.height-bh*s)/2; }
-  function loadLevel(idx){
-    currentLvlIdx=((idx%NLEV)+NLEV)%NLEV;
-    activeLevel=JSON.parse(JSON.stringify(getLevel(currentLvlIdx)));
-    activeLevel.snakes.forEach(s=>{s.flying=false;s.phase=0;s.shakeT=0;s.hi=0;});
-    hearts=3; hints=3;
-    document.getElementById('levelLabel').textContent=t('level') + ' ' + (currentLvlIdx + 1);
-    document.getElementById('winModal').classList.remove('open');
-    document.getElementById('loseModal').classList.remove('open');
-    if (window.ArcadeFX) ArcadeFX.hideGameOver();
-    const prevBest = +(localStorage.getItem('arrows_best_lvl') || 1);
-    if (currentLvlIdx + 1 > prevBest) localStorage.setItem('arrows_best_lvl', String(currentLvlIdx + 1));
-    updateHUD(); onResize();
-    setTimeout(()=>getLevel(currentLvlIdx+1),60);
-  }
-  function updateHUD(){ document.getElementById('hintCount').textContent=hints; document.querySelectorAll('.heart').forEach((h,i)=>h.classList.toggle('lost',i>=hearts)); }
-
-  function snakeAt(x,y){ return activeLevel.snakes.find(s=>!s.flying && s.tiles.some(t=>t.x===x&&t.y===y)); }
-  function pickSnake(wx,wy){ const s=snakeAt(Math.floor(wx/CELL),Math.floor(wy/CELL)); if(s)return s; // допуск: ближайшая линия в радиусе ~0.7 клетки
-    let best=null,bd=CELL*0.72; for(const sn of activeLevel.snakes){ if(sn.flying)continue; for(const t of sn.tiles){ const dx=(t.x+0.5)*CELL-wx, dy=(t.y+0.5)*CELL-wy, d=Math.hypot(dx,dy); if(d<bd){bd=d;best=sn;} } } return best; }
-  function headBlocked(s){ const d=DIRS.find(d=>d.name===s.dir); let cx=s.tiles[0].x+d.dx,cy=s.tiles[0].y+d.dy; while(cx>=0&&cx<activeLevel.cols&&cy>=0&&cy<activeLevel.rows){ const o=snakeAt(cx,cy); if(o&&o!==s)return true; cx+=d.dx;cy+=d.dy; } return false; }
-  function buildTrack(s){ const d=DIRS.find(d=>d.name===s.dir),n=s.tiles.length,head=s.tiles[0],track=[]; for(let i=n-1;i>=0;i--)track.push({x:s.tiles[i].x,y:s.tiles[i].y}); s.K=activeLevel.cols+activeLevel.rows+2; for(let k=1;k<=s.K;k++)track.push({x:head.x+d.dx*k,y:head.y+d.dy*k}); s.track=track; s.n=n; s.phase=0;
-    // дистанция полёта: до первого препятствия (иначе до края) — тут гаснет, не наезжая на чужую стрелку
-    let cd=0,cx=head.x+d.dx,cy=head.y+d.dy;
-    while(cx>=0&&cx<activeLevel.cols&&cy>=0&&cy<activeLevel.rows){ const o=snakeAt(cx,cy); if(o&&o!==s)break; cd++; cx+=d.dx; cy+=d.dy; }
-    s.fly=Math.max(1,cd); }   // ровно кол-во СВОБОДНЫХ клеток — дальше не летим
-  function tapSnake(s){ if(s.flying||activeLevel.snakes.some(k=>k.flying))return; if(headBlocked(s)){ s.shakeT=1; hearts--; updateHUD(); if(window.sfx&&window.sfx.move)window.sfx.move(); if(window.ArcadeFX){ ArcadeFX.vibrate([22,16,22]); ArcadeFX.shake(canvas,6,220); } if(hearts<=0)setTimeout(()=>{ if(window.ArcadeFX){ ArcadeFX.flash('#ff2238',0.25,200); const b=+(localStorage.getItem('arrows_best_lvl')||1); ArcadeFX.showGameOver({ lang:LANG, title:t('lose_title'), subtitle:t('lose_sub'), score:currentLvlIdx+1, scoreLabel:t('level'), best:Math.max(b,currentLvlIdx+1), bestLabel:t('best_lbl'), isNewRecord:false, onRestart:()=>restartLevel() }); } else document.getElementById('loseModal').classList.add('open'); },350); } else { s.flying=true; buildTrack(s); if(window.sfx&&window.sfx.click)window.sfx.click(); } }
-  function useHint(){ if(hints<=0||!activeLevel||!started)return; const s=activeLevel.snakes.find(s=>!s.flying&&!headBlocked(s)); if(s){hints--;s.hi=1.4;updateHUD();} }
-  function restartLevel(){ if(started)loadLevel(currentLvlIdx); }
-  function nextLevel(){ loadLevel(currentLvlIdx+1); }
-
-  function setupInput(){
-    const pointers=new Map(); let downPt=null,downTime=0,moved=false,pinch=null;
-    const posOf=e=>{const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*dpr,y:(e.clientY-r.top)*dpr};};
-    canvas.addEventListener('pointerdown',e=>{ canvas.setPointerCapture(e.pointerId); const p=posOf(e); pointers.set(e.pointerId,p);
-      if(pointers.size===1){downPt=p;downTime=Date.now();moved=false;}
-      else if(pointers.size===2){const[a,b]=[...pointers.values()]; pinch={dist:Math.hypot(a.x-b.x,a.y-b.y),scale:cam.scale,wm:{x:((a.x+b.x)/2-cam.tx)/cam.scale,y:((a.y+b.y)/2-cam.ty)/cam.scale}};}
-    });
-    canvas.addEventListener('pointermove',e=>{ if(!pointers.has(e.pointerId))return; const p=posOf(e),prev=pointers.get(e.pointerId); pointers.set(e.pointerId,p);
-      if(pointers.size>=2&&pinch){const[a,b]=[...pointers.values()];const dist=Math.hypot(a.x-b.x,a.y-b.y);const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};let s=Math.max(cam.min,Math.min(cam.max,pinch.scale*(dist/pinch.dist)));cam.scale=s;cam.tx=mid.x-pinch.wm.x*s;cam.ty=mid.y-pinch.wm.y*s;moved=true;}
-      else if(pointers.size===1){cam.tx+=p.x-prev.x;cam.ty+=p.y-prev.y; if(downPt&&Math.hypot(p.x-downPt.x,p.y-downPt.y)>8*dpr)moved=true;}
-    });
-    const up=e=>{ if(!pointers.has(e.pointerId))return; const p=pointers.get(e.pointerId); pointers.delete(e.pointerId); if(pointers.size<2)pinch=null;
-      if(started&&activeLevel&&pointers.size===0&&!moved&&Date.now()-downTime<350){ const wx=(p.x-cam.tx)/cam.scale,wy=(p.y-cam.ty)/cam.scale; const s=pickSnake(wx,wy); if(s)tapSnake(s); }
-    };
-    canvas.addEventListener('pointerup',up); canvas.addEventListener('pointercancel',up);
-  }
-
-  function loop(){ update(); draw(); requestAnimationFrame(loop); }
-  function update(){ if(!activeLevel)return; for(const s of activeLevel.snakes){ if(s.flying)s.phase+=0.6; if(s.shakeT>0)s.shakeT=Math.max(0,s.shakeT-0.06); if(s.hi>0)s.hi=Math.max(0,s.hi-0.02); }
-    const before=activeLevel.snakes.length; activeLevel.snakes=activeLevel.snakes.filter(s=>!(s.flying&&s.phase>s.fly));
-    if(activeLevel.snakes.length!==before&&activeLevel.snakes.length===0){ if(window.ArcadeFX)ArcadeFX.confetti(); if(window.sfx&&window.sfx.win)window.sfx.win(); setTimeout(()=>document.getElementById('winModal').classList.add('open'),250); }
-  }
-  function cellScreen(cx,cy){ return { x:cam.tx+(cx+0.5)*CELL*cam.scale, y:cam.ty+(cy+0.5)*CELL*cam.scale }; }
-  function trackPt(s,idx){ const t=s.track,last=t.length-1,i0=Math.max(0,Math.min(last,Math.floor(idx))),i1=Math.max(0,Math.min(last,i0+1)),f=idx-Math.floor(idx); return {x:t[i0].x+(t[i1].x-t[i0].x)*f,y:t[i0].y+(t[i1].y-t[i0].y)*f}; }
-  function dirAngle(dir){ return dir==='up'?0:dir==='right'?Math.PI/2:dir==='down'?Math.PI:-Math.PI/2; }
-  function drawSnake(s){
-    const cellPx=CELL*cam.scale;
-    const jitter=(!s.flying&&s.shakeT>0)?Math.sin(s.shakeT*40)*6*dpr:0;
-    let pts=[];
-    if(s.flying){ for(let i=0;i<s.n;i++){ const c=trackPt(s,s.phase+i); pts.push(cellScreen(c.x,c.y)); } }
-    else { for(const t of s.tiles){ const p=cellScreen(t.x,t.y); pts.push({x:p.x+jitter,y:p.y}); } }
-    const col=s.shakeT>0?LINE_BLOCK:(s.hi>0?LINE_HI:LINE);
-    ctx.save();
-    if(s.flying){ const fs=s.fly-1.5; ctx.globalAlpha=s.phase<=fs?1:Math.max(0,(s.fly-s.phase)/1.5); }  // гаснет в 0 ровно у препятствия
-    ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=Math.max(2,cellPx*0.17); ctx.lineCap='round'; ctx.lineJoin='round';
-    ctx.shadowColor=col; ctx.shadowBlur=Math.max(6,cellPx*(s.hi>0?0.28:0.16));
-    ctx.beginPath(); pts.forEach((p,i)=> i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); ctx.stroke();
-    const headP=s.flying?pts[pts.length-1]:pts[0];
-    let ang;
-    if(s.flying&&pts.length>=2){ const pv=pts[pts.length-2],vx=headP.x-pv.x,vy=headP.y-pv.y; ang=(vx||vy)?Math.atan2(vx,-vy):dirAngle(s.dir); }
-    else ang=dirAngle(s.dir);
-    const a=cellPx*0.34;
-    ctx.translate(headP.x,headP.y); ctx.rotate(ang);
-    ctx.beginPath(); ctx.moveTo(0,-a*1.05); ctx.lineTo(-a*0.7,a*0.15); ctx.lineTo(a*0.7,a*0.15); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  }
-  function draw(){ if(!ctx||!canvas)return; ctx.fillStyle=BG; ctx.fillRect(0,0,canvas.width,canvas.height); if(!activeLevel)return;
-    for(const s of activeLevel.snakes) if(!s.flying)drawSnake(s);
-    for(const s of activeLevel.snakes) if(s.flying)drawSnake(s);
-  }
-  document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('langbar').addEventListener('click', e => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      LANG = b.dataset.lang;
-      localStorage.setItem('jg_lang', LANG);
-      applyUI();
-    });
-    applyUI();
-    initGame();
-  });
-  </script>
+  window.ARROWS_UI = UI;
+</script>
+<script src="/games/static/arrows/game.js"></script>
 </body>
 </html>
