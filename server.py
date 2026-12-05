@@ -518,10 +518,102 @@ def _save_gw_cache():
         logging.warning("gw cache save: %s", type(e).__name__)
 
 
-def spy_lookup(name):
+def spy_lookup(name, room=None):
     if name in SPY_PACKS:
         return SPY_PACKS[name]["items"]
+    if room is not None and name in room.get("spy_mine_items", {}):
+        return room["spy_mine_items"][name]
     return CRAFTED.get(name)
+
+
+# Свои наборы карточек: игрок сам называет набор и пишет карточки. Хранятся за аккаунтом (переживают рестарт),
+# видны только в комнатах, где он хост. Ключ в комнате — "me:<имя>", чтобы не путать с общими паками.
+USER_PACKS_FILE = os.environ.get("SPY_USER_PACKS", "/data/spy_user_packs.json")
+USER_PACKS_MAX = 20          # наборов на аккаунт
+USER_PACK_MIN, USER_PACK_MAX_CARDS = 5, 60
+try:
+    with open(USER_PACKS_FILE, encoding="utf-8") as _f:
+        USER_PACKS = json.load(_f)
+    if not isinstance(USER_PACKS, dict):
+        USER_PACKS = {}
+except Exception:
+    USER_PACKS = {}
+
+
+def _save_user_packs():
+    try:
+        tmp = USER_PACKS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(USER_PACKS, f, ensure_ascii=False)
+        os.replace(tmp, USER_PACKS_FILE)
+        return True
+    except Exception as e:
+        logging.warning(f"spy user packs save failed: {e}")
+        return False
+
+
+def _pack_text(v, maxlen):
+    return re.sub(r"\s+", " ", _UNSAFE.sub("", str(v or ""))).strip()[:maxlen]
+
+
+def parse_pack_cards(raw):
+    """Карточки из списка или текста (по строкам / через запятую), без пустых и дублей."""
+    if isinstance(raw, str):
+        raw = re.split(r"[\n,;]+", raw)
+    out, seen = [], set()
+    for x in (raw or [])[:200]:
+        c = _pack_text(x, 30)
+        if c and c.lower() not in seen:
+            seen.add(c.lower()); out.append(c)
+    return out[:USER_PACK_MAX_CARDS]
+
+
+def _host_user(room):
+    p = room["players"].get(room.get("host")) or {}
+    u = p.get("user")
+    return u if u and u != "?" else None
+
+
+def host_packs(room):
+    """{имя: карточки} наборов хоста: из аккаунта, а у гостя — только на время комнаты."""
+    u = _host_user(room)
+    return USER_PACKS.get(u, {}) if u else room.setdefault("spy_guest_packs", {})
+
+
+def spy_mine_save(room, name, cards, old_name=None):
+    name = _pack_text(name, 30)
+    cards = parse_pack_cards(cards)
+    if not name:
+        return "pack_no_name"
+    if len(cards) < USER_PACK_MIN:
+        return "pack_few_cards"
+    u = _host_user(room)
+    packs = USER_PACKS.setdefault(u, {}) if u else room.setdefault("spy_guest_packs", {})
+    if old_name and old_name != name:
+        packs.pop(old_name, None)
+        if "me:" + old_name in room["spy_active"]:
+            room["spy_active"].remove("me:" + old_name)
+    if name not in packs and len(packs) >= USER_PACKS_MAX:
+        return "pack_limit"
+    packs[name] = cards
+    if u:
+        _save_user_packs()
+    key = "me:" + name
+    room.setdefault("spy_mine_items", {})[key] = cards
+    if key not in room["spy_active"]:
+        room["spy_active"].append(key)
+    return None
+
+
+def spy_mine_delete(room, name):
+    u = _host_user(room)
+    packs = USER_PACKS.get(u, {}) if u else room.get("spy_guest_packs", {})
+    if packs.pop(name, None) is not None and u:
+        _save_user_packs()
+    key = "me:" + name
+    room.get("spy_mine_items", {}).pop(key, None)
+    if key in room["spy_active"]:
+        room["spy_active"].remove(key)
 
 
 def spy_init(room):
@@ -533,8 +625,13 @@ def spy_packs_payload(room):
     spy_init(room)
     presets = [{"name": n, "emoji": d["emoji"], "active": n in room["spy_active"], "count": len(d["items"])}
                for n, d in SPY_PACKS.items()]
-    custom = [{"name": n, "active": n in room["spy_active"], "count": len(v)} for n, v in CRAFTED.items()]
-    return {"type": "spy_packs", "presets": presets, "custom": custom}
+    custom = [{"name": n, "active": n in room["spy_active"], "count": len(v), "cards": v} for n, v in CRAFTED.items()]
+    mine_items = room.setdefault("spy_mine_items", {})
+    mine = []
+    for n, v in host_packs(room).items():
+        mine_items["me:" + n] = v           # карточки берутся из комнаты — смена хоста не ломает активный набор
+        mine.append({"name": n, "active": ("me:" + n) in room["spy_active"], "count": len(v), "cards": v})
+    return {"type": "spy_packs", "presets": presets, "custom": custom, "mine": mine}
 
 
 rooms = {}  # code -> {"players": {pid: {"name","ws","role","alive"}}, "host": pid, "state": "lobby", "game": "spy"}
@@ -735,11 +832,11 @@ async def start_spy(room, timer_min=5):
     pool = []
     wmap = {}   # слово -> из какого пака (для подсказки-категории)
     for n in room["spy_active"]:
-        items = spy_lookup(n)
+        items = spy_lookup(n, room)
         if items:
             for it in items:
                 pool.append(it)
-                wmap.setdefault(it, n)
+                wmap.setdefault(it, n[3:] if n.startswith("me:") else n)
     pool = list(dict.fromkeys(pool)) or LOCATIONS   # dedup, fallback на классику
     loc = random.choice(pool)
     cat = wmap.get(loc, "Локации")
@@ -1321,19 +1418,28 @@ def gemini_locations(theme, n=15):
         return None
 
 
-def gemini_people(theme, n=15):
-    prompt = (f"Назови ровно {n} разных узнаваемых ПЕРСОНАЖЕЙ из «{theme}» (герои, злодеи, ключевые лица). "
-              f'Короткие имена по-русски. Верни СТРОГО JSON-массив строк ровно из {n} элементов, без текста.')
+def llm_pack(theme, n=15):
+    """Карточки для «Шпиона» по любой теме: персонажи произведения, реальные места города, элементы категории."""
+    prompt = (f"Собери набор карточек для настольной игры «Шпион». Тема: «{theme}».\n"
+              "Сначала молча определи тип темы, и ВСЕ карточки делай одного типа:\n"
+              "А) фильм/сериал/аниме/книга/игра → только персонажи оттуда;\n"
+              "Б) город/страна/район/место → только реально существующие известные места именно там "
+              "(улицы, площади, парки, станции метро, здания, районы, рынки, памятники);\n"
+              "В) категория (еда, профессии, бренды, животные…) → только её конкретные элементы.\n"
+              "Пиши только то, в чём уверен: ничего не выдумывай, никаких вымышленных заведений и случайных имён. "
+              f"Лучше 10 точных карточек, чем {n} сомнительных.\n"
+              "Каждая карточка — 1–3 слова, без кавычек, скобок и пояснений, на том же языке, что и тема.\n"
+              f"Ответ — только JSON-массив строк, от 8 до {n} элементов.")
     try:
-        txt = llm.ask(prompt, temperature=0.8, max_tokens=800, timeout=30)   # Gemini → Groq
+        txt = llm.ask(prompt, temperature=0.3, max_tokens=900, timeout=30)   # Groq → Gemini
         if not txt:
             return None
         m = re.search(r"\[.*\]", txt, re.S)
-        arr = json.loads(m.group(0))
-        out = [str(x)[:30] for x in arr if isinstance(x, str) and x.strip()][:n]
+        out = parse_pack_cards(json.loads(m.group(0)))[:n]
         return out if len(out) >= 5 else None
     except Exception:
         return None
+
 
 
 async def push_gw(room):
@@ -4526,7 +4632,7 @@ async def ws(websocket: WebSocket):
                     elif act == "spy_toggle" and room and room["host"] == pid:
                         spy_init(room)
                         name = msg.get("name")
-                        if name and (name in SPY_PACKS or name in CRAFTED):
+                        if name and (name in SPY_PACKS or name in CRAFTED or name in room.get("spy_mine_items", {})):
                             if name in room["spy_active"]:
                                 room["spy_active"].remove(name)
                             else:
@@ -4535,21 +4641,33 @@ async def ws(websocket: WebSocket):
 
                     elif act == "spy_craft" and room and room["host"] == pid:
                         spy_init(room)
-                        theme = str(msg.get("theme", "")).strip()[:50]
+                        theme = _pack_text(msg.get("theme", ""), 40)
                         if theme and theme not in CRAFTED and theme not in SPY_PACKS and not room.get("spy_crafting"):
                             await broadcast(room, {"type": "spy_loading", "theme": theme})
                             room["spy_crafting"] = True       # одна генерация на комнату за раз
                             try:
-                                items = await asyncio.get_event_loop().run_in_executor(None, gemini_people, theme, 15)
+                                items = await asyncio.get_event_loop().run_in_executor(None, llm_pack, theme, 15)
                             finally:
                                 room.pop("spy_crafting", None)
                             if items:
                                 CRAFTED[theme] = items
                                 _save_crafted()
                             else:
-                                await broadcast(room, {"type": "error", "msg": "Не вышло сгенерить пак, попробуй другую тему."})
+                                await websocket.send_json({"type": "spy_craft_err"})   # не экран «ошибка комнаты», а строка под полем
                         if (theme in CRAFTED or theme in SPY_PACKS) and theme not in room["spy_active"]:
                             room["spy_active"].append(theme)   # свежий пак сразу активен
+                        await broadcast(room, spy_packs_payload(room))
+
+                    elif act == "spy_mine_save" and room and room["host"] == pid:
+                        spy_init(room)
+                        err = spy_mine_save(room, msg.get("name"), msg.get("cards"), msg.get("old_name"))
+                        if err:
+                            await websocket.send_json({"type": "spy_mine_err", "code": err})
+                        await broadcast(room, spy_packs_payload(room))
+
+                    elif act == "spy_mine_del" and room and room["host"] == pid:
+                        spy_init(room)
+                        spy_mine_delete(room, str(msg.get("name") or ""))
                         await broadcast(room, spy_packs_payload(room))
 
                     elif act == "spy_uncraft" and room and room["host"] == pid:

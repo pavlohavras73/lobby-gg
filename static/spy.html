@@ -109,7 +109,15 @@
       <input id="craft" placeholder="Своя тема (Токийский гуль…)" maxlength="40" style="margin:0" data-i18n-ph="ph_craft">
       <button class="sec" style="margin:0" onclick="craft()" data-i18n="btn_craft">➕ Крафт</button>
     </div>
-    <div class="sub" id="craftstatus" style="margin-top:4px"></div>
+    <div class="sub" id="craftstatus" style="margin-top:4px" role="status" aria-live="polite"></div>
+    <div id="minechips" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px"></div>
+    <button id="mineOpen" class="sec" style="width:100%;margin-top:8px" onclick="mineEdit()" data-i18n="btn_mine">✏️ Свой набор карточек</button>
+    <div id="mineForm" class="hide" style="margin-top:8px">
+      <input id="mineName" maxlength="30" style="margin:0 0 6px" data-i18n-ph="ph_mine_name" placeholder="Название набора" autocomplete="off">
+      <textarea id="mineCards" rows="6" style="margin:0;width:100%;resize:vertical" data-i18n-ph="ph_mine_cards" placeholder="Карточки — каждая с новой строки или через запятую" oninput="mineUpd()"></textarea>
+      <div class="sub" id="mineCount" style="margin:4px 0 6px"></div>
+      <div class="row"><button class="sec" style="margin:0" onclick="mineClose()" data-i18n="btn_cancel">Отмена</button><button style="margin:0" onclick="mineSave()" data-i18n="btn_save">💾 Сохранить</button></div>
+    </div>
     <div class="row" style="margin-top:8px;align-items:center">
       <span class="sub" style="flex:1;text-align:left;margin:0" data-i18n="timer_label">⏱ Таймер раунда</span>
       <select id="spytimer" style="margin:0;flex:1">
@@ -190,10 +198,14 @@ const UI={
     spy_title:"🕵️ ТИ ШПИГУН",
     spy_sub:c=>"Категорія: «"+c+"». Здогадайся, що загадано, і не викрий себе.",
     loc_sub_classic:"Знайди шпигуна запитаннями. Не називай локацію прямо.",
-    loc_sub_custom:c=>"Персонаж із «"+c+"». Знайди шпигуна, не називай ім'я прямо.",
+    loc_sub_custom:c=>"Картка з набору «"+c+"». Знайди шпигуна, не називай її прямо.",
     time_up:"⏰ ЧАС! Голосуйте, хто шпигун",
     confirm_reveal:"Розкрити шпигуна? Раунд закінчиться для всіх.",
     confirm_lobby:"Повернутися в лобі? Поточний раунд перерветься.",
+    btn_mine:"✏️ Свій набір карток", ph_mine_name:"Назва набору (напр. Мій Харків)", ph_mine_cards:"Картки — кожна з нового рядка або через кому",
+    mine_count:n=>"Карток: "+n+(n<5?" (треба мінімум 5)":""), btn_save:"💾 Зберегти", pack_no_name:"Дай набору назву",
+    pack_few_cards:"Потрібно мінімум 5 різних карток", pack_limit:"Максимум 20 своїх наборів — видали непотрібний",
+    craft_fail:"Не вийшло згенерувати набір — спробуй інакше сформулювати тему", confirm_mine_del:n=>"Видалити набір «"+n+"»?",
     crafting:t=>"🧠 ШІ крафтить пак «"+t+"»…",
     enter_code:"Введи код", def_player:"Гравець", conn_lost:"Зв'язок втрачено, онови сторінку."
   },
@@ -213,10 +225,14 @@ const UI={
     spy_title:"🕵️ ТЫ ШПИОН",
     spy_sub:c=>"Категория: «"+c+"». Вычисли что загадано и не спались.",
     loc_sub_classic:"Найди шпиона вопросами. Не называй локацию напрямую.",
-    loc_sub_custom:c=>"Персонаж из «"+c+"». Найди шпиона, не называй имя напрямую.",
+    loc_sub_custom:c=>"Карточка из набора «"+c+"». Найди шпиона, не называй её напрямую.",
     time_up:"⏰ ВРЕМЯ! Голосуйте кто шпион",
     confirm_reveal:"Вскрыть шпиона? Раунд закончится для всех.",
     confirm_lobby:"Вернуться в лобби? Текущий раунд прервётся.",
+    btn_mine:"✏️ Свой набор карточек", ph_mine_name:"Название набора (напр. Мой Харьков)", ph_mine_cards:"Карточки — каждая с новой строки или через запятую",
+    mine_count:n=>"Карточек: "+n+(n<5?" (нужно минимум 5)":""), btn_save:"💾 Сохранить", pack_no_name:"Дай набору название",
+    pack_few_cards:"Нужно минимум 5 разных карточек", pack_limit:"Максимум 20 своих наборов — удали ненужный",
+    craft_fail:"Не вышло сгенерировать набор — попробуй сформулировать тему иначе", confirm_mine_del:n=>"Удалить набор «"+n+"»?",
     crafting:t=>"🧠 ИИ крафтит пак «"+t+"»…",
     enter_code:"Введи код", def_player:"Игрок", conn_lost:"Соединение потеряно, обнови страницу."
   },
@@ -236,10 +252,14 @@ const UI={
     spy_title:"🕵️ YOU ARE THE SPY",
     spy_sub:c=>"Category: '"+c+"'. Figure out the secret without blowing your cover.",
     loc_sub_classic:"Find the spy with questions. Don't name the location directly.",
-    loc_sub_custom:c=>"Character from '"+c+"'. Find the spy, don't say the name directly.",
+    loc_sub_custom:c=>"Card from the '"+c+"' set. Find the spy, don't say it directly.",
     time_up:"⏰ TIME'S UP! Vote for the spy",
     confirm_reveal:"Reveal the spy? Round will end for everyone.",
     confirm_lobby:"Return to lobby? Current round will be aborted.",
+    btn_mine:"✏️ My own card set", ph_mine_name:"Set name (e.g. My Kharkiv)", ph_mine_cards:"Cards — one per line or comma-separated",
+    mine_count:n=>"Cards: "+n+(n<5?" (at least 5 needed)":""), btn_save:"💾 Save", pack_no_name:"Give the set a name",
+    pack_few_cards:"At least 5 different cards needed", pack_limit:"Up to 20 own sets — delete one you don't need",
+    craft_fail:"Couldn't generate the set — try phrasing the theme differently", confirm_mine_del:n=>"Delete set '"+n+"'?",
     crafting:t=>"🧠 AI is crafting pack '"+t+"'…",
     enter_code:"Enter room code", def_player:"Player", conn_lost:"Connection lost, please refresh."
   },
@@ -261,10 +281,14 @@ const UI={
     spy_title:"🕵️ DU BIST DER SPION",
     spy_sub:c=>"Kategorie: «"+c+"». Finde das Geheimnis heraus, ohne aufzufallen.",
     loc_sub_classic:"Finde den Spion durch Fragen. Nenne den Ort nicht direkt.",
-    loc_sub_custom:c=>"Figur aus «"+c+"». Finde den Spion, nenne den Namen nicht direkt.",
+    loc_sub_custom:c=>"Karte aus dem Set «"+c+"». Finde den Spion, nenne sie nicht direkt.",
     time_up:"⏰ ZEIT UM! Stimme für den Spion ab",
     confirm_reveal:"Spion aufdecken? Die Runde endet für alle.",
     confirm_lobby:"Zurück zur Lobby? Die aktuelle Runde wird abgebrochen.",
+    btn_mine:"✏️ Eigenes Kartenset", ph_mine_name:"Name des Sets (z. B. Mein Charkiw)", ph_mine_cards:"Karten — eine pro Zeile oder durch Komma getrennt",
+    mine_count:n=>"Karten: "+n+(n<5?" (mindestens 5 nötig)":""), btn_save:"💾 Speichern", pack_no_name:"Gib dem Set einen Namen",
+    pack_few_cards:"Mindestens 5 verschiedene Karten nötig", pack_limit:"Höchstens 20 eigene Sets — lösche eines",
+    craft_fail:"Set konnte nicht erstellt werden — formuliere das Thema anders", confirm_mine_del:n=>"Set «"+n+"» löschen?",
     crafting:t=>"🧠 KI erstellt Paket «"+t+"»…",
     enter_code:"Raumcode eingeben", def_player:"Spieler", conn_lost:"Verbindung verloren, bitte aktualisieren."
   }
@@ -503,19 +527,45 @@ function attr(s){return String(s).replace(/"/g,'&quot;');}
 function chipHTML(p,isCustom){
   const ic=isCustom?'🧩 ':(p.emoji+' ');
   const nameTr=isCustom?p.name:T(p.name);
-  const x=isCustom?'<span class="x" data-act="uncraft" data-name="'+attr(p.name)+'">✕</span>':'';
-  return '<span class="chip'+(p.active?' on':'')+'" data-act="toggle" data-name="'+attr(p.name)+'">'+ic+nameTr+' <span class="cnt">'+p.count+'</span>'+x+'</span>';
+  const x=isCustom?'<span class="x" style="color:#9fc3ff" data-act="craftedit" data-name="'+attr(p.name)+'" aria-label="edit">✎</span><span class="x" data-act="uncraft" data-name="'+attr(p.name)+'">✕</span>':'';
+  return '<span class="chip'+(p.active?' on':'')+'" data-act="toggle" data-name="'+attr(p.name)+'">'+esc(ic+nameTr)+' <span class="cnt">'+p.count+'</span>'+x+'</span>';
 }
+function mineChipHTML(p){
+  return '<span class="chip'+(p.active?' on':'')+'" data-act="toggle" data-name="'+attr('me:'+p.name)+'">✏️ '+esc(p.name)+' <span class="cnt">'+p.count+'</span>'+
+    '<span class="x" style="color:#9fc3ff" data-act="mineedit" data-name="'+attr(p.name)+'" aria-label="edit">✎</span>'+
+    '<span class="x" data-act="minedel" data-name="'+attr(p.name)+'" aria-label="delete">✕</span></span>';
+}
+let mineOld=null;
+function mineCardsList(){const seen=new Set();return document.getElementById('mineCards').value.split(/[\n,;]+/).map(s=>s.trim()).filter(s=>s&&!seen.has(s.toLowerCase())&&seen.add(s.toLowerCase()));}
+function mineUpd(){const n=mineCardsList().length,el=document.getElementById('mineCount');el.textContent=t('mine_count')(n);el.style.color=n<5?'#ff8a95':'';}
+function mineEdit(name,fromCraft){
+  const p=name&&((lastPacks&&(fromCraft?lastPacks.custom:lastPacks.mine))||[]).find(x=>x.name===name);mineOld=(p&&!fromCraft)?p.name:null;
+  document.getElementById('mineName').value=p?p.name:'';document.getElementById('mineCards').value=p?p.cards.join('\n'):'';
+  document.getElementById('mineForm').classList.remove('hide');document.getElementById('mineOpen').classList.add('hide');
+  mineUpd();document.getElementById(p?'mineCards':'mineName').focus();
+}
+function mineClose(){document.getElementById('mineForm').classList.add('hide');document.getElementById('mineOpen').classList.remove('hide');mineOld=null;}
+function mineSave(){
+  const name=document.getElementById('mineName').value.trim(),cards=mineCardsList(),st=document.getElementById('craftstatus');
+  if(!name){st.textContent=t('pack_no_name');return;}
+  if(cards.length<5){st.textContent=t('pack_few_cards');return;}
+  send({action:'spy_mine_save',name:name,cards:cards.slice(0,60),old_name:mineOld});mineClose();
+}
+function laterStatus(k){setTimeout(()=>{document.getElementById('craftstatus').textContent=t(k);},60);}
 function renderPacks(m){
   lastPacks=m;
   document.getElementById('presets').innerHTML=(m.presets||[]).map(p=>chipHTML(p,false)).join('');
   document.getElementById('customchips').innerHTML=(m.custom||[]).map(c=>chipHTML(c,true)).join('');
+  document.getElementById('minechips').innerHTML=(m.mine||[]).map(mineChipHTML).join('');
   document.getElementById('craftstatus').textContent='';
 }
 document.getElementById('hostopts').addEventListener('click',function(e){
   const el=e.target.closest('[data-act]'); if(!el)return;
   const act=el.getAttribute('data-act'), name=el.getAttribute('data-name');
   if(act==='uncraft'){ e.stopPropagation(); send({action:'spy_uncraft',name:name}); }
+  else if(act==='mineedit'){ e.stopPropagation(); mineEdit(name); }
+  else if(act==='craftedit'){ e.stopPropagation(); mineEdit(name,true); }   /* ИИ-набор → копия в «свои», править руками */
+  else if(act==='minedel'){ e.stopPropagation(); if(confirm(t('confirm_mine_del')(name))) send({action:'spy_mine_del',name:name}); }
   else if(act==='toggle'){ send({action:'spy_toggle',name:name}); }
 });
 
@@ -614,6 +664,8 @@ function handle(m){
   }
   else if(m.type==='spy_loading'){document.getElementById('craftstatus').textContent=typeof t('crafting')==='function'?t('crafting')(m.theme):m.theme;}
   else if(m.type==='spy_packs'){renderPacks(m);}
+  else if(m.type==='spy_mine_err'){laterStatus(m.code);}
+  else if(m.type==='spy_craft_err'){laterStatus('craft_fail');}
   else if(m.type==='lobby'){
     if (window.LobbyUI && LobbyUI.closeResults) LobbyUI.closeResults();
     rolePinned=false;suspectsMarked.clear();
