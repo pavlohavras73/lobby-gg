@@ -38,8 +38,15 @@ def client(tmp_path, monkeypatch):
     monkeypatch.delenv("GEO_GOOGLE_DAILY_CAP", raising=False)
     monkeypatch.delenv("MAPILLARY_TOKEN", raising=False)          # тесты не должны брать настоящий ~/.mapillary_token
     monkeypatch.setenv("MAPILLARY_TOKEN_FILE", str(tmp_path / "no_token"))
+    monkeypatch.delenv("GEO_WALK_FIXTURE", raising=False)
+    monkeypatch.delenv("GEO_BLACKLIST", raising=False)
+    monkeypatch.setattr(geostake, "_POOL_CACHE", None)
+    monkeypatch.setattr(geostake, "_BLACKLIST_CACHE", None)
+    monkeypatch.setattr(geostake, "_WALK_FIXTURE_CACHE", None)
     geostake._MAPILLARY_URL_CACHE.clear()
     geostake._MAPILLARY_HD_URL_CACHE.clear()
+    geostake._MAPILLARY_SEQ_CACHE.clear()
+    geostake._MAPILLARY_BBOX_CACHE.clear()
     with geostake._state_lock:
         geostake._GAMES.clear()
         geostake._ROUNDS.clear()
@@ -383,3 +390,367 @@ def test_mapillary_hd_only_for_reasonable_originals(client, monkeypatch, width, 
     assert geostake._resolve_image_url(loc, hd=True) == ("https://x/orig.jpg" if expect_hd else "")
     if not expect_hd:
         assert geostake._fetch_panorama_bytes(loc, hd=True) == b""     # → 204, клиент остаётся на 2048
+
+
+def test_thin_sequence_frames_8m_and_chunked_pagination(client, monkeypatch, tmp_path):
+    """20b: прореживание кадров ближе 8 м с сохранением стартового кадра + подгрузка по частям."""
+    base_lat, base_lng = 48.85000, 2.35000
+    dlat_1m = 1.0 / 111320.0
+    # Offsets in meters from anchor: -20, -19, -11, -3, 0 (anchor), +1, +2.5, +7.5, +9, +10, +21
+    offsets_m = [-20.0, -19.0, -11.0, -3.0, 0.0, 1.0, 2.5, 7.5, 9.0, 10.0, 21.0]
+    raw = [
+        {
+            "id": f"f_{idx}",
+            "lat": base_lat + m * dlat_1m,
+            "lng": base_lng,
+            "captured_at": 1000 + idx * 10,
+        }
+        for idx, m in enumerate(offsets_m)
+    ]
+    anchor_id = "f_4"  # offset 0.0m
+    thinned = geostake.thin_sequence_frames(raw, anchor_id=anchor_id, min_step_m=8.0)
+    kept_ids = [f["id"] for f in thinned]
+    assert anchor_id in kept_ids
+    # Every adjacent pair in thinned MUST be >= 8.0 meters apart
+    for i in range(len(thinned) - 1):
+        step_d = geostake.distance_m(thinned[i]["lat"], thinned[i]["lng"], thinned[i + 1]["lat"], thinned[i + 1]["lng"])
+        assert step_d >= 8.0, f"step {i}->{i+1} too short: {step_d:.2f}m"
+    # Expected kept: -20 (f_0), -11 (f_2), 0 (f_4), +9 (f_8), +21 (f_10)
+    assert kept_ids == ["f_0", "f_2", "f_4", "f_8", "f_10"]
+
+    # Verify chunked pagination across 3 chunks (page_size=20, 55 frames spaced 10m apart)
+    dlat_10m = 10.0 / 111320.0
+    paged_frames = [
+        {
+            "id": f"chunk_img_{i}",
+            "lat": base_lat + i * dlat_10m,
+            "lng": base_lng,
+            "heading": 0.0,
+            "captured_at": 2000 + i * 100,
+            "img_url": "fixture://geo_test_pano.jpg",
+        }
+        for i in range(55)
+    ]
+    fx_path = tmp_path / "chunked_walk.json"
+    fx_path.write_text(json.dumps({"page_size": 20, "sequences": {"seq_paged": paged_frames}}))
+    pool_path = tmp_path / "chunked_pool.json"
+    pool_path.write_text(json.dumps([{
+        "id": "chunk_img_0",
+        "source": "mapillary",
+        "sequence": "seq_paged",
+        "lat": base_lat,
+        "lng": base_lng,
+        "heading": 0.0,
+        "country": "FR",
+        "img_url": "fixture://geo_test_pano.jpg",
+    }]))
+    monkeypatch.setenv("GEO_WALK_FIXTURE", str(fx_path))
+    monkeypatch.setenv("GEO_POOL", str(pool_path))
+
+    _register_and_login(client, "chunkwalker")
+    gid = client.post("/api/geo/start").json()["game_id"]
+    rid = client.post("/api/geo/round", json={"game_id": gid, "bet": 10}).json()["round_id"]
+
+    # Walk 45 steps forward through all 3 chunks without hitting any ±10 boundary
+    nav = client.get(f"/api/geo/nav/{rid}").json()
+    for step_idx in range(45):
+        fwd = next((a for a in nav["arrows"] if a["kind"] == "forward"), None)
+        assert fwd is not None, f"stopped early at step {step_idx}"
+        nav = client.get(f"/api/geo/nav/{rid}?to={fwd['token']}").json()
+    assert nav["steps_taken"] == 45
+    assert nav["is_home"] is False
+
+
+def test_walk_arrows_side_branches_and_start_frame_scoring(client, monkeypatch, tmp_path):
+    """20b: сборка стрелок основной записи и боковых улиц (~25 м), фильтрация дублей (<35°) и расчёт ответа от старта."""
+    base_lat, base_lng = 48.85000, 2.35000
+    dlat_12m = 12.0 / 111320.0
+    dlng_12m = 12.0 / (111320.0 * 0.658)
+
+    seq_main = [
+        {"id": f"main_{i}", "lat": base_lat + (i - 2) * dlat_12m, "lng": base_lng, "heading": 0.0,
+         "captured_at": 1000 + i * 10, "img_url": "fixture://geo_test_pano.jpg"}
+        for i in range(8)
+    ]
+    # Cross street East & West within 25m of main_2 (base_lat, base_lng)
+    seq_cross = [
+        {"id": "cross_w1", "lat": base_lat, "lng": base_lng - dlng_12m, "heading": 270.0,
+         "captured_at": 2000, "img_url": "fixture://geo_test_pano.jpg"},
+        {"id": "cross_e1", "lat": base_lat, "lng": base_lng + dlng_12m, "heading": 90.0,
+         "captured_at": 2010, "img_url": "fixture://geo_test_pano.jpg"},
+        {"id": "cross_e2", "lat": base_lat, "lng": base_lng + 2 * dlng_12m, "heading": 90.0,
+         "captured_at": 2020, "img_url": "fixture://geo_test_pano.jpg"},
+    ]
+    # Parallel duplicate lane 6m North (~0° bearing, within <35° of forward arrow -> must be suppressed)
+    seq_parallel = [
+        {"id": "par_1", "lat": base_lat + dlat_12m, "lng": base_lng + 0.00001, "heading": 2.0,
+         "captured_at": 3000, "img_url": "fixture://geo_test_pano.jpg"}
+    ]
+    # Far street 45m away (>25m -> must NOT appear)
+    seq_far = [
+        {"id": "far_1", "lat": base_lat, "lng": base_lng + 4 * dlng_12m, "heading": 90.0,
+         "captured_at": 4000, "img_url": "fixture://geo_test_pano.jpg"}
+    ]
+
+    fx_path = tmp_path / "branches.json"
+    fx_path.write_text(json.dumps({
+        "sequences": {
+            "s_main": seq_main,
+            "s_cross": seq_cross,
+            "s_parallel": seq_parallel,
+            "s_far": seq_far,
+        }
+    }))
+    pool_path = tmp_path / "branch_pool.json"
+    pool_path.write_text(json.dumps([{
+        "id": "main_2",
+        "source": "mapillary",
+        "sequence": "s_main",
+        "lat": base_lat,
+        "lng": base_lng,
+        "heading": 0.0,
+        "country": "FR",
+        "img_url": "fixture://geo_test_pano.jpg",
+    }]))
+    monkeypatch.setenv("GEO_WALK_FIXTURE", str(fx_path))
+    monkeypatch.setenv("GEO_POOL", str(pool_path))
+
+    _register_and_login(client, "branchuser")
+    gid = client.post("/api/geo/start").json()["game_id"]
+    rid = client.post("/api/geo/round", json={"game_id": gid, "bet": 100}).json()["round_id"]
+
+    nav0 = client.get(f"/api/geo/nav/{rid}").json()
+    kinds = [a["kind"] for a in nav0["arrows"]]
+    assert "forward" in kinds
+    assert "back" in kinds
+    side_arrows = [a for a in nav0["arrows"] if a["kind"] == "side"]
+    assert len(side_arrows) == 2  # East (~90°) and West (~270°); parallel & >25m excluded
+    bearings = sorted(round(a["bearing"]) for a in side_arrows)
+    assert 80 <= bearings[0] <= 100
+    assert 260 <= bearings[1] <= 280
+
+    # Turn East onto s_cross and walk further East
+    east_tok = next(a["token"] for a in side_arrows if 80 <= a["bearing"] <= 100)
+    nav1 = client.get(f"/api/geo/nav/{rid}?to={east_tok}").json()
+    assert nav1["cur"] == east_tok
+    fwd_east = next(a for a in nav1["arrows"] if a["kind"] == "forward")
+    nav2 = client.get(f"/api/geo/nav/{rid}?to={fwd_east['token']}").json()
+    assert nav2["steps_taken"] == 2
+
+    # Final guess MUST still be scored against the STARTING frame (base_lat, base_lng), NOT current walked frame
+    g = client.post("/api/geo/guess", json={"round_id": rid, "lat": base_lat, "lng": base_lng}).json()
+    assert g["distance_km"] == 0.0
+    assert g["multiplier"] == 5.0
+
+
+def test_anticheat_no_coords_or_ids_in_any_geo_response(client, monkeypatch):
+    """20b античит: ни в одном игровом ответе /api/geo/* нет lat/lng/geometry/sequence/ID Mapillary."""
+    monkeypatch.setenv("GEO_POOL", str(ROOT / "tests" / "fixtures" / "geo_walk_pool.json"))
+    monkeypatch.setenv("GEO_WALK_FIXTURE", str(ROOT / "tests" / "fixtures" / "geo_walk_sequences.json"))
+
+    _register_and_login(client, "anticheatuser")
+    forbidden_keys = {
+        "lat", "lng", "lon", "latitude", "longitude",
+        "geometry", "computed_geometry", "coordinates",
+        "sequence", "sequence_id", "seq", "image_id",
+    }
+    forbidden_substrings = (
+        "mly_secret_img_",
+        "mly_secret_cross_",
+        "seq_secret_walk_",
+        "48.85",
+        "2.35",
+    )
+
+    def _assert_clean_payload(label: str, payload):
+        raw_text = json.dumps(payload)
+        for sub in forbidden_substrings:
+            assert sub not in raw_text, f"Leak '{sub}' in {label}: {raw_text}"
+
+        def _walk_obj(obj):
+            if isinstance(obj, dict):
+                for k, v in obj.items():
+                    assert k not in forbidden_keys, f"Forbidden key '{k}' in {label}: {raw_text}"
+                    _walk_obj(v)
+            elif isinstance(obj, list):
+                for el in obj:
+                    _walk_obj(el)
+
+        _walk_obj(payload)
+
+    _assert_clean_payload("wallet", client.get("/api/geo/wallet").json())
+    st = client.post("/api/geo/start").json()
+    _assert_clean_payload("start", st)
+    rd = client.post("/api/geo/round", json={"game_id": st["game_id"], "bet": 20}).json()
+    _assert_clean_payload("round", rd)
+    rid = rd["round_id"]
+
+    _assert_clean_payload("active", client.get("/api/geo/active").json())
+    nav0 = client.get(f"/api/geo/nav/{rid}").json()
+    _assert_clean_payload("nav0", nav0)
+    assert len(nav0["arrows"]) >= 2
+
+    tok1 = nav0["arrows"][0]["token"]
+    assert tok1.startswith("st_")
+    nav1 = client.get(f"/api/geo/nav/{rid}?to={tok1}").json()
+    _assert_clean_payload("nav1", nav1)
+
+    img_r = client.get(f"/api/geo/img/{rid}?t={tok1}")
+    assert img_r.status_code == 200
+    assert img_r.headers["content-type"] == "image/jpeg"
+
+    rep = client.post("/api/geo/report", json={"round_id": rid}).json()
+    _assert_clean_payload("report", rep)
+
+
+def test_two_reports_exclude_sequence_and_blacklist_file(client, monkeypatch, tmp_path):
+    """20c: после 2 жалоб на запись она исключается; чёрный список geo_blacklist.json фильтрует записи и авторов."""
+    pool_data = [
+        {"id": "bad_1", "source": "panoramax", "sequence": "seq_bad_rep", "lat": 10.0, "lng": 10.0,
+         "country": "IT", "author": "NormalUser", "img_url": "fixture://geo_test_pano.jpg"},
+        {"id": "bl_auth_1", "source": "panoramax", "sequence": "seq_freemap", "lat": 48.7, "lng": 19.1,
+         "country": "SK", "author": "Freemap.sk Team", "img_url": "fixture://geo_test_pano.jpg"},
+        {"id": "bl_seq_1", "source": "panoramax", "sequence": "seq_blacklisted_manual", "lat": 50.1, "lng": 14.4,
+         "country": "CZ", "author": "Someone", "img_url": "fixture://geo_test_pano.jpg"},
+        {"id": "good_1", "source": "panoramax", "sequence": "seq_clean_ok", "lat": 40.4, "lng": -3.7,
+         "country": "ES", "author": "CleanMapper", "img_url": "fixture://geo_test_pano.jpg"},
+    ]
+    pool_path = tmp_path / "rep_pool.json"
+    pool_path.write_text(json.dumps(pool_data))
+    bl_path = tmp_path / "blacklist.json"
+    bl_path.write_text(json.dumps({
+        "sequences": ["seq_blacklisted_manual"],
+        "authors": ["freemap.sk"],
+        "ids": [],
+    }))
+    monkeypatch.setenv("GEO_POOL", str(pool_path))
+    monkeypatch.setenv("GEO_BLACKLIST", str(bl_path))
+
+    # Blacklisted SK & CZ entries are never selected
+    for _ in range(12):
+        picked = geostake._select_location(set())
+        assert picked["id"] in {"bad_1", "good_1"}
+
+    # Report 1 by user1 on bad_1
+    _register_and_login(client, "repuser1")
+    gid1 = client.post("/api/geo/start").json()["game_id"]
+    # Force round onto bad_1 to report it deterministically
+    rd1 = client.post("/api/geo/round", json={"game_id": gid1, "bet": 10}).json()
+    with geostake._state_lock:
+        geostake._ROUNDS[rd1["round_id"]]["loc"] = dict(pool_data[0])
+        geostake._ROUNDS[rd1["round_id"]].pop("_walk", None)
+    r_rep1 = client.post("/api/geo/report", json={"round_id": rd1["round_id"]})
+    assert r_rep1.status_code == 200
+    # Duplicate report in same round by same user does not count twice
+    client.post("/api/geo/report", json={"round_id": rd1["round_id"]})
+    assert "seq_bad_rep" not in geostake._reported_excluded_sequences()
+
+    # Report 2 by user2 -> now seq_bad_rep has 2 reports and MUST be excluded!
+    c2 = TestClient(server.app, base_url="https://testserver")
+    _register_and_login(c2, "repuser2")
+    gid2 = c2.post("/api/geo/start").json()["game_id"]
+    rd2 = c2.post("/api/geo/round", json={"game_id": gid2, "bet": 10}).json()
+    with geostake._state_lock:
+        geostake._ROUNDS[rd2["round_id"]]["loc"] = dict(pool_data[0])
+        geostake._ROUNDS[rd2["round_id"]].pop("_walk", None)
+    assert c2.post("/api/geo/report", json={"round_id": rd2["round_id"]}).status_code == 200
+    assert "seq_bad_rep" in geostake._reported_excluded_sequences()
+
+    for _ in range(15):
+        picked = geostake._select_location(set())
+        assert picked["id"] == "good_1"
+
+
+def test_pool_builder_filters_offline_fixtures(monkeypatch):
+    """20c: фильтры tools/build_geo_pool.py работают без сети и без токена на фикстурах."""
+    from tools import build_geo_pool as bgp
+
+    monkeypatch.delenv("MAPILLARY_TOKEN", raising=False)
+    dlat_12m = 12.0 / 111320.0
+    dlat_1m = 1.0 / 111320.0
+
+    good_seq = [{"id": f"g_{i}", "lat": 45.0 + i * dlat_12m, "lng": 7.0, "captured_at": 1000 + i} for i in range(35)]
+    short_seq = [{"id": f"s_{i}", "lat": 45.0 + i * dlat_12m, "lng": 7.0, "captured_at": 1000 + i} for i in range(18)]
+    # 35 frames, 24 steps of 0.8m (<2m) and 10 steps of 10m -> 24/34 = 70.6% < 2m -> rejected
+    crawl_seq = []
+    cur_lat = 45.0
+    for i in range(35):
+        crawl_seq.append({"id": f"c_{i}", "lat": cur_lat, "lng": 7.0, "captured_at": 1000 + i})
+        cur_lat += dlat_1m * 0.8 if i < 24 else dlat_12m
+
+    rich_dets = [
+        {"value": "construction--structure--building"},
+        {"value": "object--traffic-sign--front"},
+        {"value": "object--street-light"},
+        {"value": "construction--flat--crosswalk-plain"},
+    ]
+    empty_road_dets = [
+        {"value": "nature--sky"},
+        {"value": "construction--flat--road"},
+        {"value": "nature--vegetation"},
+        {"value": "void--ego-vehicle"},
+    ]
+
+    fixture_bundle = {
+        "blacklist": {
+            "sequences": ["seq_banned"],
+            "authors": ["freemap.sk"],
+            "ids": [],
+        },
+        "candidates": [
+            {"id": "cand_ok", "sequence": "seq_good", "author": "good_mapper", "lat": 45.0, "lng": 7.0, "country": "IT"},
+            {"id": "cand_short", "sequence": "seq_short", "author": "good_mapper", "lat": 45.1, "lng": 7.1, "country": "IT"},
+            {"id": "cand_crawl", "sequence": "seq_crawl", "author": "good_mapper", "lat": 45.2, "lng": 7.2, "country": "IT"},
+            {"id": "cand_empty", "sequence": "seq_good_empty", "author": "good_mapper", "lat": 45.3, "lng": 7.3, "country": "IT"},
+            {"id": "cand_bl_author", "sequence": "seq_good_bl", "author": "Freemap.sk", "lat": 48.7, "lng": 19.1, "country": "SK"},
+            {"id": "cand_bl_seq", "sequence": "seq_banned", "author": "other", "lat": 48.8, "lng": 19.2, "country": "SK"},
+        ],
+        "sequences": {
+            "seq_good": good_seq,
+            "seq_short": short_seq,
+            "seq_crawl": crawl_seq,
+            "seq_good_empty": good_seq,
+            "seq_good_bl": good_seq,
+            "seq_banned": good_seq,
+        },
+        "detections": {
+            "cand_ok": rich_dets,
+            "cand_short": rich_dets,
+            "cand_crawl": rich_dets,
+            "cand_empty": empty_road_dets,
+            "cand_bl_author": rich_dets,
+            "cand_bl_seq": rich_dets,
+        },
+    }
+
+    accepted, rejected = bgp.filter_pool_from_fixtures(fixture_bundle)
+    assert [c["id"] for c in accepted] == ["cand_ok"]
+    assert rejected == {
+        "cand_short": "short_sequence",
+        "cand_crawl": "mostly_duplicate_frames",
+        "cand_empty": "empty_road",
+        "cand_bl_author": "blacklisted",
+        "cand_bl_seq": "blacklisted",
+    }
+
+
+def test_seq_fetch_failure_is_not_cached(monkeypatch):
+    """Сбой/тайм-аут Mapillary не должен на 30 минут оставлять запись пустой (раунд без стрелок вперёд/назад)."""
+    monkeypatch.setattr(geostake, "_MAPILLARY_SEQ_CACHE", {})
+    frames = [{"id": f"f{i}", "seq": "S1", "lat": 50.0 + i * 1e-4, "lng": 10.0, "heading": 0.0, "source": "mapillary"} for i in range(5)]
+    calls = {"n": 0}
+
+    def flaky(seq_id, after=None):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise TimeoutError("cold Mapillary request")
+        return list(frames), None
+
+    monkeypatch.setattr(geostake, "_fetch_mapillary_seq_chunk", flaky)
+    got, done = geostake._ensure_seq_loaded("S1", target_id="f2")
+    assert got == [] and done is False
+    got, _ = geostake._ensure_seq_loaded("S1", target_id="f2")      # сразу после сбоя API не долбим
+    assert got == [] and calls["n"] == 1
+    geostake._MAPILLARY_SEQ_CACHE["S1"]["retry_at"] = 0              # прошло 20 с
+    got, done = geostake._ensure_seq_loaded("S1", target_id="f2")
+    assert [f["id"] for f in got] == [f["id"] for f in frames] and done is True and calls["n"] == 2

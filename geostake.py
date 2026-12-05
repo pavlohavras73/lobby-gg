@@ -46,12 +46,26 @@ _geo_db_initialized = False
 
 _GAMES: dict[str, dict[str, Any]] = {}
 _ROUNDS: dict[str, dict[str, Any]] = {}
-_IMG_CACHE: dict[str, tuple[float, bytes]] = {}
+_IMG_CACHE: dict[Any, tuple[float, bytes]] = {}
 _MAPILLARY_URL_CACHE: dict[str, tuple[float, str]] = {}
 _MAPILLARY_HD_URL_CACHE: dict[str, tuple[float, str]] = {}
-_MAPILLARY_SEQ_CACHE: dict[str, tuple[float, list[str]]] = {}
+_MAPILLARY_SEQ_CACHE: dict[str, dict[str, Any]] = {}
+_MAPILLARY_BBOX_CACHE: dict[tuple[int, int], tuple[float, list[dict[str, Any]]]] = {}
 _POOL_CACHE: tuple[str, int, list[dict[str, Any]]] | None = None
+_BLACKLIST_CACHE: tuple[str, int, dict[str, set[str]]] | None = None
+_WALK_FIXTURE_CACHE: tuple[str, int, dict[str, Any]] | None = None
 _hd_sem: asyncio.Semaphore | None = None
+_api_sem = threading.Semaphore(4)
+
+MIN_STEP_METERS = 8.0
+CROSS_MIN_METERS = 5.0
+CROSS_RADIUS_METERS = 25.0
+MIN_ARROW_SEP_DEG = 35.0
+MAX_ARROWS_PER_NODE = 6
+MAX_STEPS_PER_ROUND = 500
+NAV_WINDOW_LIMIT: int | None = None
+SEQ_CACHE_MAX = 64
+BBOX_CACHE_MAX = 256
 
 
 def _get_hd_sem() -> asyncio.Semaphore:
@@ -90,6 +104,16 @@ def _ensure_geo_tables(con) -> None:
         net_profit INTEGER NOT NULL,
         best_dist_km REAL,
         created_at TEXT
+    )""")
+    con.execute("""CREATE TABLE IF NOT EXISTS geo_reports(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        round_id TEXT NOT NULL,
+        image_id TEXT NOT NULL,
+        sequence_id TEXT NOT NULL,
+        username TEXT NOT NULL,
+        reason TEXT,
+        created_at TEXT NOT NULL,
+        UNIQUE(round_id, username, sequence_id)
     )""")
     con.commit()
     _geo_db_initialized = True
@@ -203,6 +227,79 @@ def load_geo_pool() -> list[dict[str, Any]]:
     return []
 
 
+def _blacklist_candidates() -> list[Path]:
+    env_path = os.environ.get("GEO_BLACKLIST", "").strip()
+    base = Path(__file__).resolve().parent
+    paths: list[Path] = []
+    if env_path:
+        paths.append(Path(env_path))
+    paths.extend([
+        Path("/data/geo_blacklist.json"),
+        base / "tools" / "geo_blacklist.json",
+        base / "geo_blacklist.json",
+    ])
+    return paths
+
+
+def load_geo_blacklist() -> dict[str, set[str]]:
+    global _BLACKLIST_CACHE
+    for p in _blacklist_candidates():
+        if p.is_file():
+            try:
+                st = p.stat()
+                key_path = str(p)
+                if _BLACKLIST_CACHE and _BLACKLIST_CACHE[0] == key_path and _BLACKLIST_CACHE[1] == st.st_mtime_ns:
+                    return _BLACKLIST_CACHE[2]
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    parsed = {
+                        "sequences": {str(x).strip() for x in (raw.get("sequences") or []) if str(x).strip()},
+                        "authors": {str(x).strip().lower() for x in (raw.get("authors") or []) if str(x).strip()},
+                        "ids": {str(x).strip() for x in (raw.get("ids") or []) if str(x).strip()},
+                    }
+                    _BLACKLIST_CACHE = (key_path, st.st_mtime_ns, parsed)
+                    return parsed
+            except Exception as exc:
+                logging.warning(f"Failed to load geo blacklist {p}: {exc}")
+    return {"sequences": set(), "authors": set(), "ids": set()}
+
+
+def _reported_excluded_sequences(con=None) -> set[str]:
+    close_after = con is None
+    if con is None:
+        con = _geo_db()
+    try:
+        rows = con.execute(
+            "SELECT sequence_id FROM geo_reports WHERE sequence_id != '' GROUP BY sequence_id HAVING COUNT(DISTINCT username) >= 2"
+        ).fetchall()
+        return {str(r[0]) for r in rows if r and r[0]}
+    finally:
+        if close_after:
+            con.close()
+
+
+def is_loc_excluded(
+    loc: dict[str, Any],
+    blacklist: dict[str, set[str]] | None = None,
+    reported_seqs: set[str] | None = None,
+) -> bool:
+    bl = blacklist if blacklist is not None else load_geo_blacklist()
+    lid = str(loc.get("id") or "").strip()
+    seq = str(loc.get("sequence") or loc.get("seq") or "").strip()
+    auth = str(loc.get("author") or "").strip().lower()
+    if lid and (lid in bl["ids"] or (reported_seqs and lid in reported_seqs)):
+        return True
+    if seq and (seq in bl["sequences"] or (reported_seqs and seq in reported_seqs)):
+        return True
+    if auth:
+        if auth in bl["authors"]:
+            return True
+        for b_auth in bl["authors"]:
+            if len(b_auth) >= 5 and b_auth in auth:
+                return True
+    return False
+
+
 def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     r = 6371.0
     p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -210,6 +307,22 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     dl = math.radians(lng2 - lng1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 2.0 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+def distance_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    return haversine_km(lat1, lng1, lat2, lng2) * 1000.0
+
+
+def bearing_deg(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dl = math.radians(lng2 - lng1)
+    y = math.sin(dl) * math.cos(p2)
+    x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
+    return round((math.degrees(math.atan2(y, x)) + 360.0) % 360.0, 1)
+
+
+def angle_diff_deg(a: float, b: float) -> float:
+    return abs(((a - b + 180.0) % 360.0) - 180.0)
 
 
 def calc_multiplier(distance_km: float) -> float:
@@ -270,6 +383,10 @@ HD_MAX_WIDTH = 6000                        # оригиналы Mapillary быв
 _last_gc = 0.0
 
 
+def _img_cache_rid(key: Any) -> str:
+    return str(key[0]) if isinstance(key, tuple) else str(key)
+
+
 def _gc_state(force: bool = False) -> None:
     """Удаляет просроченные раунды, старые игры и лишние картинки. Вызывать без удержания _state_lock."""
     global _last_gc
@@ -283,15 +400,25 @@ def _gc_state(force: bool = False) -> None:
             _ROUNDS.pop(rid, None)
         for gid in [k for k, g in _GAMES.items() if g["created_at"] + GAME_TTL_SEC < now]:
             _GAMES.pop(gid, None)
-        for rid in [k for k, (exp, _b) in _IMG_CACHE.items() if exp < now or k not in _ROUNDS]:
-            _IMG_CACHE.pop(rid, None)
+        for ck in [k for k, (exp, _b) in _IMG_CACHE.items() if exp < now or _img_cache_rid(k) not in _ROUNDS]:
+            _IMG_CACHE.pop(ck, None)
         if len(_IMG_CACHE) > IMG_CACHE_MAX:
-            for rid, _v in sorted(_IMG_CACHE.items(), key=lambda kv: kv[1][0])[: len(_IMG_CACHE) - IMG_CACHE_MAX]:
-                _IMG_CACHE.pop(rid, None)
+            for ck, _v in sorted(_IMG_CACHE.items(), key=lambda kv: kv[1][0])[: len(_IMG_CACHE) - IMG_CACHE_MAX]:
+                _IMG_CACHE.pop(ck, None)
         for lid in [k for k, (exp, _u) in _MAPILLARY_URL_CACHE.items() if exp < now]:
             _MAPILLARY_URL_CACHE.pop(lid, None)
         for lid in [k for k, (exp, _u) in _MAPILLARY_HD_URL_CACHE.items() if exp < now]:
             _MAPILLARY_HD_URL_CACHE.pop(lid, None)
+        for sid in [k for k, v in _MAPILLARY_SEQ_CACHE.items() if v.get("exp", 0) < now]:
+            _MAPILLARY_SEQ_CACHE.pop(sid, None)
+        if len(_MAPILLARY_SEQ_CACHE) > SEQ_CACHE_MAX:
+            for sid, _v in sorted(_MAPILLARY_SEQ_CACHE.items(), key=lambda kv: kv[1].get("exp", 0))[: len(_MAPILLARY_SEQ_CACHE) - SEQ_CACHE_MAX]:
+                _MAPILLARY_SEQ_CACHE.pop(sid, None)
+        for bc in [k for k, (exp, _items) in _MAPILLARY_BBOX_CACHE.items() if exp < now]:
+            _MAPILLARY_BBOX_CACHE.pop(bc, None)
+        if len(_MAPILLARY_BBOX_CACHE) > BBOX_CACHE_MAX:
+            for bc, _v in sorted(_MAPILLARY_BBOX_CACHE.items(), key=lambda kv: kv[1][0])[: len(_MAPILLARY_BBOX_CACHE) - BBOX_CACHE_MAX]:
+                _MAPILLARY_BBOX_CACHE.pop(bc, None)
 
 
 def _has_active_round(username: str) -> bool:
@@ -457,13 +584,22 @@ def _loc_country(loc: dict[str, Any]) -> str:
     return ""
 
 
-def _select_location(used_ids: set[str], used_countries: set[str] | None = None) -> dict[str, Any]:
+def _select_location(
+    used_ids: set[str],
+    used_countries: set[str] | None = None,
+    reported_seqs: set[str] | None = None,
+) -> dict[str, Any]:
     pool = load_geo_pool()
     if not pool:
         raise HTTPException(503, "Geo panorama pool is empty")
-    avail = [loc for loc in pool if loc["id"] not in used_ids]
+    bl = load_geo_blacklist()
+    rep = reported_seqs if reported_seqs is not None else _reported_excluded_sequences()
+    clean_pool = [loc for loc in pool if not is_loc_excluded(loc, bl, rep)]
+    if not clean_pool:
+        raise HTTPException(503, "Geo panorama pool is empty")
+    avail = [loc for loc in clean_pool if loc["id"] not in used_ids]
     if not avail:
-        avail = pool
+        avail = clean_pool
     # Filter out mapillary if token is not configured
     has_mapillary = bool(mapillary_token())
     filtered = [loc for loc in avail if loc.get("source") != "mapillary" or has_mapillary or str(loc.get("img_url", "")).startswith("fixture://")]
@@ -611,6 +747,10 @@ async def _open_round(user: str, game: dict[str, Any], game_id: str, bet: int) -
             "expires_at": expires_at,
         }
 
+    seq0 = str(loc.get("sequence") or loc.get("seq") or "")
+    if seq0:   # запись грузится, пока игрок смотрит на первый кадр — стрелки на старте без ожидания
+        threading.Thread(target=_ensure_seq_loaded, args=(seq0, str(loc.get("id") or "")), daemon=True).start()
+
     return {
         "round_id": round_id,
         "round_num": round_num,
@@ -661,20 +801,511 @@ async def geo_active(request: Request):
     }
 
 
+def _load_walk_fixture() -> dict[str, Any] | None:
+    global _WALK_FIXTURE_CACHE
+    p_str = os.environ.get("GEO_WALK_FIXTURE", "").strip()
+    if not p_str:
+        return None
+    p = Path(p_str)
+    if not p.is_file():
+        return None
+    try:
+        st = p.stat()
+        if _WALK_FIXTURE_CACHE and _WALK_FIXTURE_CACHE[0] == p_str and _WALK_FIXTURE_CACHE[1] == st.st_mtime_ns:
+            return _WALK_FIXTURE_CACHE[2]
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            _WALK_FIXTURE_CACHE = (p_str, st.st_mtime_ns, data)
+            return data
+    except Exception as exc:
+        logging.warning(f"Failed to load GEO_WALK_FIXTURE {p}: {exc}")
+    return None
+
+
+def _parse_frame_item(item: dict[str, Any], default_seq: str = "", default_source: str = "mapillary") -> dict[str, Any] | None:
+    fid = str(item.get("id") or "").strip()
+    if not fid:
+        return None
+    lat = item.get("lat")
+    lng = item.get("lng")
+    if lat is None or lng is None:
+        geom = item.get("computed_geometry") or item.get("geometry") or {}
+        coords = geom.get("coordinates") if isinstance(geom, dict) else None
+        if isinstance(coords, (list, tuple)) and len(coords) >= 2:
+            lng, lat = coords[0], coords[1]
+    try:
+        lat_f = float(lat)
+        lng_f = float(lng)
+    except (TypeError, ValueError):
+        return None
+    if not (-90.0 <= lat_f <= 90.0 and -180.0 <= lng_f <= 180.0):
+        return None
+    ang = item.get("computed_compass_angle")
+    if ang is None:
+        ang = item.get("compass_angle")
+    if ang is None:
+        ang = item.get("heading")
+    heading_f: float | None = None
+    if ang is not None:
+        try:
+            heading_f = float(ang) % 360.0
+        except (TypeError, ValueError):
+            heading_f = None
+    cap = item.get("captured_at") or 0
+    try:
+        cap_i = int(cap)
+    except (TypeError, ValueError):
+        cap_i = 0
+    raw_seq = item.get("sequence") or item.get("seq") or default_seq
+    if isinstance(raw_seq, dict):
+        raw_seq = raw_seq.get("id") or default_seq
+    out: dict[str, Any] = {
+        "id": fid,
+        "seq": str(raw_seq or ""),
+        "lat": lat_f,
+        "lng": lng_f,
+        "heading": heading_f,
+        "captured_at": cap_i,
+        "source": str(item.get("source") or default_source),
+    }
+    if item.get("img_url"):
+        out["img_url"] = str(item["img_url"])
+    if item.get("author"):
+        out["author"] = str(item["author"])
+    return out
+
+
+def thin_sequence_frames(
+    raw_frames: list[dict[str, Any]],
+    anchor_id: str | None = None,
+    min_step_m: float = MIN_STEP_METERS,
+    window_limit: int | None = None,
+) -> list[dict[str, Any]]:
+    """Order sequence frames and drop frames closer than min_step_m to the previous kept frame,
+    preserving anchor_id when present so every step forward or backward moves >= min_step_m."""
+    parsed: list[tuple[int, int, dict[str, Any]]] = []
+    seen_ids: set[str] = set()
+    for idx, raw in enumerate(raw_frames):
+        pf = _parse_frame_item(raw)
+        if pf is None or pf["id"] in seen_ids:
+            continue
+        seen_ids.add(pf["id"])
+        parsed.append((pf["captured_at"], idx, pf))
+    if not parsed:
+        return []
+    if any(t[0] > 0 for t in parsed):
+        parsed.sort(key=lambda t: (t[0], t[1]))
+    ordered = [t[2] for t in parsed]
+
+    anchor_idx = 0
+    if anchor_id:
+        for i, f in enumerate(ordered):
+            if f["id"] == anchor_id:
+                anchor_idx = i
+                break
+
+    fwd: list[dict[str, Any]] = []
+    last_f = ordered[anchor_idx]
+    for i in range(anchor_idx + 1, len(ordered)):
+        cand = ordered[i]
+        if distance_m(last_f["lat"], last_f["lng"], cand["lat"], cand["lng"]) >= min_step_m:
+            fwd.append(dict(cand))
+            last_f = cand
+
+    bwd_rev: list[dict[str, Any]] = []
+    last_b = ordered[anchor_idx]
+    for i in range(anchor_idx - 1, -1, -1):
+        cand = ordered[i]
+        if distance_m(last_b["lat"], last_b["lng"], cand["lat"], cand["lng"]) >= min_step_m:
+            bwd_rev.append(dict(cand))
+            last_b = cand
+    bwd_rev.reverse()
+
+    eff_limit = NAV_WINDOW_LIMIT if window_limit is None else window_limit
+    if eff_limit is not None:
+        bwd_rev = bwd_rev[-eff_limit:]
+        fwd = fwd[:eff_limit]
+
+    thinned = bwd_rev + [dict(ordered[anchor_idx])] + fwd
+    for i, f in enumerate(thinned):
+        if f.get("heading") is None:
+            if i + 1 < len(thinned):
+                f["heading"] = bearing_deg(f["lat"], f["lng"], thinned[i + 1]["lat"], thinned[i + 1]["lng"])
+            elif i > 0:
+                f["heading"] = bearing_deg(thinned[i - 1]["lat"], thinned[i - 1]["lng"], f["lat"], f["lng"])
+            else:
+                f["heading"] = 0.0
+    return thinned
+
+
+def _fetch_mapillary_seq_chunk(seq_id: str, after: str | None = None) -> tuple[list[dict[str, Any]], str | None]:
+    fx = _load_walk_fixture()
+    if fx is not None:
+        seqs = fx.get("sequences") or {}
+        all_items = list(seqs.get(seq_id) or [])
+        page_size = int(fx.get("page_size") or len(all_items) or 500)
+        start = int(after) if (after and after.isdigit()) else 0
+        chunk = all_items[start : start + page_size]
+        next_after = str(start + page_size) if (start + page_size) < len(all_items) else None
+        out = [p for p in (_parse_frame_item(it, default_seq=seq_id) for it in chunk) if p is not None]
+        return out, next_after
+
+    tok = mapillary_token()
+    if not tok or not seq_id:
+        return [], None
+    q = f"https://graph.mapillary.com/images?sequence_ids={urllib.parse.quote(seq_id)}&fields=id,computed_geometry,geometry,computed_compass_angle,compass_angle,captured_at&limit=500"
+    if after:
+        q += f"&after={urllib.parse.quote(after)}"
+    with _api_sem:
+        req = urllib.request.Request(q, headers={"Authorization": f"OAuth {tok}", "User-Agent": "LobbyGG-GeoStake/1.0"})
+        # холодный запрос большой записи (1–2 тыс. кадров) у Mapillary идёт 5–10 с; повторный ~1 с
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            d = json.loads(resp.read().decode("utf-8"))
+    raw_list = d.get("data") or []
+    parsed = [p for p in (_parse_frame_item(it, default_seq=seq_id) for it in raw_list) if p is not None]
+    paging = d.get("paging") or {}
+    cursors = paging.get("cursors") or {}
+    next_after = cursors.get("after") if paging.get("next") or cursors.get("after") else None
+    if not raw_list:
+        next_after = None
+    return parsed, next_after
+
+
+def _ensure_seq_loaded(seq_id: str, target_id: str = "", load_next_chunk: bool = False) -> tuple[list[dict[str, Any]], bool]:
+    """Load sequence frames in chunks and cache them. Returns (frames, is_complete)."""
+    if not seq_id:
+        return [], True
+    now = time.time()
+    with _state_lock:
+        entry = _MAPILLARY_SEQ_CACHE.get(seq_id)
+        if entry and entry.get("exp", 0) <= now:
+            entry = None
+            _MAPILLARY_SEQ_CACHE.pop(seq_id, None)
+        if entry is None:
+            entry = {"exp": now + 1800, "frames": [], "seen": set(), "after": None, "started": False, "done": False,
+                     "lock": threading.Lock(), "retry_at": 0.0}
+            _MAPILLARY_SEQ_CACHE[seq_id] = entry
+        if entry.get("retry_at", 0) > now and not entry["frames"]:
+            return [], False   # недавно не загрузилось — не долбим API на каждом шаге
+    # один загрузчик на запись: предзагрузка при открытии раунда и первый /nav не качают её дважды
+    with entry["lock"]:
+        return _ensure_seq_loaded_locked(seq_id, entry, target_id, load_next_chunk)
+
+
+def _ensure_seq_loaded_locked(seq_id: str, entry: dict[str, Any], target_id: str, load_next_chunk: bool) -> tuple[list[dict[str, Any]], bool]:
+    pages_fetched = 0
+    while pages_fetched < 6:
+        with _state_lock:
+            frames_snap = list(entry["frames"])
+            done = bool(entry["done"])
+            started = bool(entry["started"])
+            after = entry["after"]
+            has_target = (not target_id) or any(f["id"] == target_id for f in frames_snap)
+            target_pos = next((i for i, f in enumerate(frames_snap) if f["id"] == target_id), -1) if target_id else 0
+
+        if done:
+            break
+        need_fetch = False
+        if not started:
+            need_fetch = True
+        elif not has_target:
+            need_fetch = True
+        elif target_id and target_pos >= 0 and (len(frames_snap) - 1 - target_pos) < 25:
+            need_fetch = True
+        elif load_next_chunk and pages_fetched == 0:
+            need_fetch = True
+
+        if not need_fetch:
+            break
+
+        try:
+            chunk, next_after = _fetch_mapillary_seq_chunk(seq_id, after=after if started else None)
+        except Exception as exc:
+            logging.warning(f"geo: sequence fetch failed ({type(exc).__name__}), retry later")
+            with _state_lock:
+                if entry["frames"]:
+                    entry["done"] = True          # часть записи уже есть — гуляем по ней
+                else:
+                    entry["retry_at"] = time.time() + 20   # пустой результат НЕ кэшируем на 30 минут
+            break
+
+        pages_fetched += 1
+        with _state_lock:
+            entry["started"] = True
+            entry["exp"] = time.time() + 1800
+            added = 0
+            for item in chunk:
+                if item["id"] not in entry["seen"]:
+                    entry["seen"].add(item["id"])
+                    entry["frames"].append(item)
+                    added += 1
+            if not next_after or next_after == after or added == 0:
+                entry["after"] = None
+                entry["done"] = True
+            else:
+                entry["after"] = next_after
+
+    with _state_lock:
+        if len(_MAPILLARY_SEQ_CACHE) > SEQ_CACHE_MAX:
+            for sid, _v in sorted(_MAPILLARY_SEQ_CACHE.items(), key=lambda kv: kv[1].get("exp", 0))[: len(_MAPILLARY_SEQ_CACHE) - SEQ_CACHE_MAX]:
+                if sid != seq_id:
+                    _MAPILLARY_SEQ_CACHE.pop(sid, None)
+        return list(entry["frames"]), bool(entry["done"])
+
+
+def _resolve_node_sequence(node: dict[str, Any]) -> str:
+    seq = str(node.get("seq") or "").strip()
+    if seq:
+        return seq
+    fx = _load_walk_fixture()
+    if fx is not None:
+        for s_id, items in (fx.get("sequences") or {}).items():
+            if any(str(it.get("id")) == node["id"] for it in items):
+                node["seq"] = str(s_id)
+                return str(s_id)
+        return ""
+    if node.get("source") != "mapillary" or str(node.get("img_url") or "").startswith("fixture://"):
+        return ""
+    tok = mapillary_token()
+    if not tok or not node.get("id"):
+        return ""
+    try:
+        api = f"https://graph.mapillary.com/{urllib.parse.quote(str(node['id']))}?fields=sequence,computed_geometry,geometry,computed_compass_angle,compass_angle"
+        with _api_sem:
+            req = urllib.request.Request(api, headers={"Authorization": f"OAuth {tok}", "User-Agent": "LobbyGG-GeoStake/1.0"})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                meta = json.loads(resp.read().decode("utf-8"))
+        pf = _parse_frame_item(meta)
+        if pf:
+            node["seq"] = pf["seq"]
+            node["lat"] = pf["lat"]
+            node["lng"] = pf["lng"]
+            if pf["heading"] is not None:
+                node["heading"] = pf["heading"]
+            return pf["seq"]
+    except Exception:
+        pass
+    return ""
+
+
+def _fetch_nearby_panos(lat: float, lng: float, radius_m: float = CROSS_RADIUS_METERS) -> list[dict[str, Any]]:
+    fx = _load_walk_fixture()
+    if fx is not None:
+        out: list[dict[str, Any]] = []
+        for s_id, items in (fx.get("sequences") or {}).items():
+            for it in items:
+                pf = _parse_frame_item(it, default_seq=str(s_id))
+                if pf and distance_m(lat, lng, pf["lat"], pf["lng"]) <= radius_m + 5.0:
+                    out.append(pf)
+        return out
+
+    tok = mapillary_token()
+    if not tok:
+        return []
+    # ~12m cache grid so nearby frames reuse intersection lookups
+    cell_key = (int(round(lat / 0.00011)), int(round(lng / 0.00015)))
+    now = time.time()
+    with _state_lock:
+        cached = _MAPILLARY_BBOX_CACHE.get(cell_key)
+        if cached and cached[0] > now:
+            return list(cached[1])
+
+    pad_m = radius_m + 6.0
+    dlat = pad_m / 111320.0
+    dlng = pad_m / (111320.0 * max(0.2, math.cos(math.radians(lat))))
+    bbox = f"{lng - dlng:.6f},{lat - dlat:.6f},{lng + dlng:.6f},{lat + dlat:.6f}"
+    api = (
+        f"https://graph.mapillary.com/images?bbox={bbox}"
+        "&is_pano=true&fields=id,computed_geometry,geometry,sequence,computed_compass_angle,compass_angle&limit=50"
+    )
+    try:
+        with _api_sem:
+            req = urllib.request.Request(api, headers={"Authorization": f"OAuth {tok}", "User-Agent": "LobbyGG-GeoStake/1.0"})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                d = json.loads(resp.read().decode("utf-8"))
+        items = [p for p in (_parse_frame_item(it) for it in (d.get("data") or [])) if p is not None]
+    except Exception:
+        items = []
+
+    with _state_lock:
+        _MAPILLARY_BBOX_CACHE[cell_key] = (now + 1800, items)
+        if len(_MAPILLARY_BBOX_CACHE) > BBOX_CACHE_MAX:
+            for bc, _v in sorted(_MAPILLARY_BBOX_CACHE.items(), key=lambda kv: kv[1][0])[: len(_MAPILLARY_BBOX_CACHE) - BBOX_CACHE_MAX]:
+                if bc != cell_key:
+                    _MAPILLARY_BBOX_CACHE.pop(bc, None)
+    return list(items)
+
+
+def _init_walk_state(loc: dict[str, Any]) -> dict[str, Any]:
+    lid = str(loc.get("id") or "")
+    home_node: dict[str, Any] = {
+        "id": lid,
+        "source": str(loc.get("source") or "mapillary"),
+        "seq": str(loc.get("sequence") or loc.get("seq") or ""),
+        "lat": float(loc.get("lat") or 0.0),
+        "lng": float(loc.get("lng") or 0.0),
+        "heading": float(loc.get("heading") or 0.0),
+        "img_url": str(loc.get("img_url") or ""),
+    }
+    return {
+        "cur": "home",
+        "steps": 0,
+        "nodes": {"home": home_node},
+        "id_to_tok": {lid: "home"} if lid else {},
+        "thinned_seqs": {},
+        "seq_anchors": {},
+        "seq_raw_counts": {},
+    }
+
+
+def _alloc_walk_token(walk: dict[str, Any], frame: dict[str, Any]) -> str:
+    fid = str(frame["id"])
+    with _state_lock:
+        existing = walk["id_to_tok"].get(fid)
+        if existing and existing in walk["nodes"]:
+            nd = walk["nodes"][existing]
+            if frame.get("seq") and not nd.get("seq"):
+                nd["seq"] = frame["seq"]
+            if frame.get("heading") is not None:
+                nd["heading"] = float(frame["heading"])
+            if frame.get("img_url") and not nd.get("img_url"):
+                nd["img_url"] = frame["img_url"]
+            return existing
+        tok = "st_" + secrets.token_hex(5)
+        while tok in walk["nodes"]:
+            tok = "st_" + secrets.token_hex(5)
+        walk["nodes"][tok] = {
+            "id": fid,
+            "source": str(frame.get("source") or "mapillary"),
+            "seq": str(frame.get("seq") or ""),
+            "lat": float(frame["lat"]),
+            "lng": float(frame["lng"]),
+            "heading": float(frame["heading"] if frame.get("heading") is not None else 0.0),
+            "img_url": str(frame.get("img_url") or ""),
+        }
+        walk["id_to_tok"][fid] = tok
+        return tok
+
+
+def compute_walk_nav(
+    round_id: str,
+    walk: dict[str, Any],
+    cur_tok: str,
+    blacklist: dict[str, set[str]] | None = None,
+    reported_seqs: set[str] | None = None,
+) -> dict[str, Any]:
+    """Build directional street arrows with opaque tokens (never exposing lat/lng/sequence/Mapillary IDs)."""
+    node = walk["nodes"][cur_tok]
+    seq_id = _resolve_node_sequence(node)
+    bl = blacklist if blacklist is not None else load_geo_blacklist()
+    rep = reported_seqs if reported_seqs is not None else _reported_excluded_sequences()
+
+    arrows: list[dict[str, Any]] = []
+    can_step = walk["steps"] < MAX_STEPS_PER_ROUND
+
+    if seq_id:
+        thinned = walk["thinned_seqs"].get(seq_id)
+        if thinned is None or not any(f["id"] == node["id"] for f in thinned):
+            raw_frames, _done = _ensure_seq_loaded(seq_id, target_id=node["id"])
+            thinned = thin_sequence_frames(raw_frames, anchor_id=node["id"])
+            walk["thinned_seqs"][seq_id] = thinned
+            walk["seq_anchors"][seq_id] = node["id"]
+            walk["seq_raw_counts"][seq_id] = len(raw_frames)
+
+        pos = next((i for i, f in enumerate(thinned) if f["id"] == node["id"]), -1)
+        # If near the end of loaded chunk and upstream sequence has more pages, extend seamlessly
+        if pos >= 0 and pos >= len(thinned) - 4 and NAV_WINDOW_LIMIT is None:
+            raw_more, _done2 = _ensure_seq_loaded(seq_id, target_id=node["id"], load_next_chunk=True)
+            prev_raw_n = walk["seq_raw_counts"].get(seq_id, 0)
+            if len(raw_more) > prev_raw_n:
+                anchor_id = walk["seq_anchors"].get(seq_id) or node["id"]
+                thinned = thin_sequence_frames(raw_more, anchor_id=anchor_id)
+                walk["thinned_seqs"][seq_id] = thinned
+                walk["seq_raw_counts"][seq_id] = len(raw_more)
+                pos = next((i for i, f in enumerate(thinned) if f["id"] == node["id"]), pos)
+
+        if pos >= 0:
+            cur_f = thinned[pos]
+            node["lat"] = cur_f["lat"]
+            node["lng"] = cur_f["lng"]
+            if cur_f.get("heading") is not None:
+                node["heading"] = float(cur_f["heading"])
+            if cur_f.get("img_url") and not node.get("img_url"):
+                node["img_url"] = cur_f["img_url"]
+
+            if can_step:
+                if pos + 1 < len(thinned):
+                    nxt = thinned[pos + 1]
+                    arrows.append({
+                        "token": _alloc_walk_token(walk, nxt),
+                        "bearing": bearing_deg(node["lat"], node["lng"], nxt["lat"], nxt["lng"]),
+                        "kind": "forward",
+                    })
+                if pos - 1 >= 0:
+                    prv = thinned[pos - 1]
+                    arrows.append({
+                        "token": _alloc_walk_token(walk, prv),
+                        "bearing": bearing_deg(node["lat"], node["lng"], prv["lat"], prv["lng"]),
+                        "kind": "back",
+                    })
+
+    # Intersections: panoramas from other sequences within ~25m
+    if can_step and (seq_id or _load_walk_fixture() is not None):
+        nearby = _fetch_nearby_panos(node["lat"], node["lng"], radius_m=CROSS_RADIUS_METERS)
+        side_cands: list[tuple[float, dict[str, Any]]] = []
+        for cand in nearby:
+            if not cand.get("seq") or cand["seq"] == seq_id or cand["id"] == node["id"]:
+                continue
+            if is_loc_excluded(cand, bl, rep):
+                continue
+            d_m = distance_m(node["lat"], node["lng"], cand["lat"], cand["lng"])
+            if CROSS_MIN_METERS <= d_m <= CROSS_RADIUS_METERS:
+                side_cands.append((abs(d_m - 12.5), cand))
+        side_cands.sort(key=lambda pair: pair[0])
+        for _score, cand in side_cands:
+            if len(arrows) >= MAX_ARROWS_PER_NODE:
+                break
+            b_side = bearing_deg(node["lat"], node["lng"], cand["lat"], cand["lng"])
+            if all(angle_diff_deg(b_side, a["bearing"]) >= MIN_ARROW_SEP_DEG for a in arrows):
+                arrows.append({
+                    "token": _alloc_walk_token(walk, cand),
+                    "bearing": b_side,
+                    "kind": "side",
+                })
+
+    img_path = f"/games/api/geo/img/{round_id}" if cur_tok == "home" else f"/games/api/geo/img/{round_id}?t={cur_tok}"
+    return {
+        "cur": cur_tok,
+        "is_home": cur_tok == "home",
+        "steps_taken": walk["steps"],
+        "step_limit": MAX_STEPS_PER_ROUND,
+        "heading": round(float(node.get("heading") or 0.0), 1),
+        "img_url": img_path,
+        "arrows": arrows,
+    }
+
+
 @router.get("/api/geo/img/{round_id}")
-async def geo_image(round_id: str, request: Request, hd: int = 0, step: int = 0):
+async def geo_image(round_id: str, request: Request, hd: int = 0, t: str = ""):
     _gc_state()
     user = _auth_username(request)
     if not user:
         raise HTTPException(401, "auth_required")
     want_hd = bool(hd)
-    cache_key: Any = round_id if step == 0 else (round_id, step)
+    tok_key = t.strip()
+    is_home = (not tok_key) or (tok_key == "home")
+    cache_key: Any = round_id if is_home else (round_id, tok_key)
     with _state_lock:
         rd = _ROUNDS.get(round_id)
         if not rd or rd["username"] != user:
             raise HTTPException(404, "round_not_found")
-        loc = rd["loc"]
-        nav = rd.get("_nav")
+        if is_home:
+            target_loc = dict(rd["loc"])
+        else:
+            walk = rd.get("_walk")
+            if not walk or tok_key not in walk["nodes"]:
+                raise HTTPException(400, "invalid_nav_step")
+            target_loc = dict(walk["nodes"][tok_key])
         if not want_hd:
             cached = _IMG_CACHE.get(cache_key)
             if cached and cached[0] > time.time():
@@ -683,18 +1314,6 @@ async def geo_image(round_id: str, request: Request, hd: int = 0, step: int = 0)
                     media_type="image/jpeg",
                     headers={"Cache-Control": "private, no-store"},
                 )
-
-    target_loc = loc
-    if step != 0:
-        if nav is None:
-            nav = await asyncio.to_thread(_ensure_round_nav, loc)
-            with _state_lock:
-                if round_id in _ROUNDS:
-                    _ROUNDS[round_id]["_nav"] = nav
-        idx = nav["center"] + step
-        if idx < 0 or idx >= len(nav["ids"]):
-            raise HTTPException(400, "invalid_nav_step")
-        target_loc = {"id": nav["ids"][idx], "source": "mapillary"}
 
     if want_hd:
         # HD (~4096px) не кэшируем в _IMG_CACHE и ограничиваем 2 одновременными загрузками (256 МБ контейнер)
@@ -716,71 +1335,8 @@ async def geo_image(round_id: str, request: Request, hd: int = 0, step: int = 0)
     )
 
 
-def _ensure_round_nav(loc: dict[str, Any]) -> dict[str, Any]:
-    """Build street-sequence navigation window [-10..+10] for Mapillary panoramas (server-side only)."""
-    lid = str(loc.get("id") or "")
-    base_heading = float(loc.get("heading") or 0.0)
-    if loc.get("source") != "mapillary" or str(loc.get("img_url") or "").startswith("fixture://"):
-        return {"ids": [lid], "center": 0, "headings": {0: base_heading}}
-    tok = mapillary_token()
-    if not tok or not lid:
-        return {"ids": [lid], "center": 0, "headings": {0: base_heading}}
-    try:
-        api = f"https://graph.mapillary.com/{urllib.parse.quote(lid)}?fields=sequence"
-        req = urllib.request.Request(api, headers={"Authorization": f"OAuth {tok}", "User-Agent": "LobbyGG-GeoStake/1.0"})
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            meta = json.loads(resp.read().decode("utf-8"))
-        seq_id = meta.get("sequence")
-        if isinstance(seq_id, dict):
-            seq_id = seq_id.get("id")
-        if not seq_id:
-            return {"ids": [lid], "center": 0, "headings": {0: base_heading}}
-        seq_str = str(seq_id)
-        cached_seq = _MAPILLARY_SEQ_CACHE.get(seq_str)
-        if cached_seq and cached_seq[0] > time.time():
-            seq_ids = cached_seq[1]
-        else:
-            s_api = f"https://graph.mapillary.com/image_ids?sequence_id={urllib.parse.quote(seq_str)}"
-            s_req = urllib.request.Request(s_api, headers={"Authorization": f"OAuth {tok}", "User-Agent": "LobbyGG-GeoStake/1.0"})
-            with urllib.request.urlopen(s_req, timeout=8) as s_resp:
-                s_data = json.loads(s_resp.read().decode("utf-8"))
-            seq_ids = [str(item["id"]) for item in (s_data.get("data") or []) if item.get("id")]
-            if seq_ids:
-                _MAPILLARY_SEQ_CACHE[seq_str] = (time.time() + 1800, seq_ids)
-        if lid not in seq_ids:
-            return {"ids": [lid], "center": 0, "headings": {0: base_heading}}
-        pos = seq_ids.index(lid)
-        lo = max(0, pos - 10)
-        hi = min(len(seq_ids), pos + 11)
-        window = seq_ids[lo:hi]
-        return {"ids": window, "center": pos - lo, "headings": {0: base_heading}}
-    except Exception:
-        return {"ids": [lid], "center": 0, "headings": {0: base_heading}}
-
-
-def _fetch_step_heading(image_id: str, fallback: float) -> float:
-    tok = mapillary_token()
-    if not tok or not image_id:
-        return fallback
-    try:
-        api = f"https://graph.mapillary.com/{urllib.parse.quote(image_id)}?fields=computed_compass_angle,compass_angle"
-        req = urllib.request.Request(api, headers={"Authorization": f"OAuth {tok}", "User-Agent": "LobbyGG-GeoStake/1.0"})
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            d = json.loads(resp.read().decode("utf-8"))
-        # как в пуле (tools/build_geo_pool.py): уточнённый по реконструкции угол, иначе сырой с устройства —
-        # сырой у одной и той же точки расходится с пулом на десятки градусов, и компас прыгал при шаге
-        ang = d.get("computed_compass_angle")
-        if ang is None:
-            ang = d.get("compass_angle")
-        if ang is not None:
-            return float(ang)
-    except Exception:
-        pass
-    return fallback
-
-
 @router.get("/api/geo/nav/{round_id}")
-async def geo_nav(round_id: str, request: Request, step: int = 0):
+async def geo_nav(round_id: str, request: Request, to: str | None = None):
     _gc_state()
     user = _auth_username(request)
     if not user:
@@ -789,29 +1345,65 @@ async def geo_nav(round_id: str, request: Request, step: int = 0):
         rd = _ROUNDS.get(round_id)
         if not rd or rd["username"] != user:
             raise HTTPException(404, "round_not_found")
+        walk = rd.get("_walk")
+        if walk is None:
+            walk = _init_walk_state(rd["loc"])
+            rd["_walk"] = walk
+        target_tok = walk["cur"]
+        if to is not None:
+            t_clean = to.strip()
+            if t_clean not in walk["nodes"]:
+                raise HTTPException(400, "invalid_nav_step")
+            if t_clean != walk["cur"]:
+                if t_clean != "home" and walk["steps"] >= MAX_STEPS_PER_ROUND:
+                    raise HTTPException(400, "step_limit_reached")
+                if t_clean != "home":
+                    walk["steps"] += 1
+                walk["cur"] = t_clean
+            target_tok = t_clean
+
+    nav_payload = await asyncio.to_thread(compute_walk_nav, round_id, walk, target_tok)
+    return nav_payload
+
+
+@router.post("/api/geo/report")
+async def geo_report(request: Request):
+    user = _auth_username(request)
+    if not user:
+        raise HTTPException(401, "auth_required")
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    round_id = str(body.get("round_id") or "").strip()
+    reason = str(body.get("reason") or "bad_frame").strip()[:120]
+    with _state_lock:
+        rd = _ROUNDS.get(round_id)
+        if not rd or rd["username"] != user:
+            raise HTTPException(404, "round_not_found")
         loc = rd["loc"]
-        nav = rd.get("_nav")
-    if nav is None:
-        nav = await asyncio.to_thread(_ensure_round_nav, loc)
-        with _state_lock:
-            if round_id in _ROUNDS:
-                _ROUNDS[round_id]["_nav"] = nav
-    min_step = -nav["center"]
-    max_step = len(nav["ids"]) - 1 - nav["center"]
-    clamped = max(min_step, min(max_step, step))
-    headings = nav.setdefault("headings", {})
-    if clamped not in headings:
-        idx = nav["center"] + clamped
-        h = await asyncio.to_thread(_fetch_step_heading, nav["ids"][idx], float(headings.get(0, 0.0)))
-        headings[clamped] = h
-    return {
-        "step": clamped,
-        "min_step": min_step,
-        "max_step": max_step,
-        "can_prev": clamped > min_step,
-        "can_next": clamped < max_step,
-        "heading": headings[clamped],
-    }
+        walk = rd.get("_walk")
+        cur_node = walk["nodes"].get(walk["cur"]) if walk else None
+        image_id = str((cur_node or loc).get("id") or loc.get("id") or "")
+        seq_id = str(
+            (cur_node or {}).get("seq")
+            or loc.get("sequence")
+            or loc.get("seq")
+            or image_id
+        )
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    con = _geo_db()
+    try:
+        with _db_lock:
+            con.execute(
+                "INSERT OR IGNORE INTO geo_reports(round_id, image_id, sequence_id, username, reason, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (round_id, image_id, seq_id, user, reason, now_iso),
+            )
+            con.commit()
+    finally:
+        con.close()
+    return {"ok": True, "reported": True}
 
 
 @router.post("/api/geo/guess")
@@ -841,7 +1433,8 @@ async def geo_guess(request: Request):
         if rd["guessed"]:
             raise HTTPException(409, "already_guessed")
         rd["guessed"] = True
-        _IMG_CACHE.pop(round_id, None)
+        for ck in [k for k in _IMG_CACHE if _img_cache_rid(k) == round_id]:
+            _IMG_CACHE.pop(ck, None)
         game = _GAMES.get(rd["game_id"])
         timed_out = now > rd["expires_at"]
         loc = rd["loc"]

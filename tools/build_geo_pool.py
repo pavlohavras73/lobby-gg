@@ -32,12 +32,213 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-import mapbox_vector_tile
-import numpy as np
-import reverse_geocoder as rg
-from PIL import Image
+try:
+    import mapbox_vector_tile
+except ImportError:  # pragma: no cover - optional for offline fixture pytest
+    mapbox_vector_tile = None  # type: ignore[assignment]
+
+try:
+    import numpy as np
+except ImportError:  # pragma: no cover
+    np = None  # type: ignore[assignment]
+
+try:
+    import reverse_geocoder as rg
+except ImportError:  # pragma: no cover
+    rg = None  # type: ignore[assignment]
+
+try:
+    from PIL import Image
+except ImportError:  # pragma: no cover
+    Image = None  # type: ignore[assignment]
 
 ROOT = Path(__file__).resolve().parent.parent
+
+MIN_SEQUENCE_FRAMES = 30
+CLOSE_STEP_METERS = 2.0
+MAX_CLOSE_RATIO = 0.50
+MIN_INFORMATIVE_DETECTIONS = 3
+
+INFORMATIVE_DETECTION_PREFIXES = (
+    "object--traffic-sign",
+    "object--traffic-light",
+    "complementary--",
+    "regulatory--",
+    "warning--",
+    "information--",
+    "construction--structure--building",
+    "construction--structure--bridge",
+    "construction--structure--garage",
+    "object--street-light",
+    "object--support--utility-pole",
+    "object--support--traffic-sign-frame",
+    "object--banner",
+    "object--billboard",
+    "object--bench",
+    "object--fire-hydrant",
+    "object--mailbox",
+    "object--phone-booth",
+    "object--junction-box",
+    "construction--flat--crosswalk",
+    "construction--flat--sidewalk",
+    "marking--discrete--",
+)
+
+
+def load_geo_blacklist(path: Path | str | None = None) -> dict[str, set[str]]:
+    candidates = [Path(path)] if path else [
+        ROOT / "tools" / "geo_blacklist.json",
+        Path("/data/geo_blacklist.json"),
+    ]
+    for p in candidates:
+        if p.is_file():
+            try:
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    return {
+                        "sequences": {str(x).strip() for x in (raw.get("sequences") or []) if str(x).strip()},
+                        "authors": {str(x).strip().lower() for x in (raw.get("authors") or []) if str(x).strip()},
+                        "ids": {str(x).strip() for x in (raw.get("ids") or []) if str(x).strip()},
+                    }
+            except Exception:
+                continue
+    return {"sequences": set(), "authors": set(), "ids": set()}
+
+
+def is_blacklisted(item: dict[str, Any], blacklist: dict[str, set[str]] | None = None) -> bool:
+    bl = blacklist if blacklist is not None else load_geo_blacklist()
+    iid = str(item.get("id") or "").strip()
+    seq = str(item.get("sequence") or item.get("seq") or "").strip()
+    auth = str(item.get("author") or "").strip().lower()
+    if iid and iid in bl.get("ids", set()):
+        return True
+    if seq and seq in bl.get("sequences", set()):
+        return True
+    if auth:
+        if auth in bl.get("authors", set()):
+            return True
+        for b_auth in bl.get("authors", set()):
+            if len(b_auth) >= 5 and b_auth in auth:
+                return True
+    return False
+
+
+def check_sequence_frames(
+    frames: list[dict[str, Any]],
+    min_frames: int = MIN_SEQUENCE_FRAMES,
+    close_m: float = CLOSE_STEP_METERS,
+    max_close_ratio: float = MAX_CLOSE_RATIO,
+) -> tuple[bool, str]:
+    """Require >= min_frames in sequence and reject sequences where majority of adjacent frames are < close_m apart."""
+    pts: list[tuple[int, int, float, float]] = []
+    seen_ids: set[str] = set()
+    for idx, f in enumerate(frames):
+        fid = str(f.get("id") or idx)
+        if fid in seen_ids:
+            continue
+        seen_ids.add(fid)
+        lat = f.get("lat")
+        lng = f.get("lng")
+        if lat is None or lng is None:
+            geom = f.get("computed_geometry") or f.get("geometry") or {}
+            coords = geom.get("coordinates") if isinstance(geom, dict) else None
+            if isinstance(coords, (list, tuple)) and len(coords) >= 2:
+                lng, lat = coords[0], coords[1]
+        try:
+            lat_f = float(lat)
+            lng_f = float(lng)
+        except (TypeError, ValueError):
+            continue
+        try:
+            cap = int(f.get("captured_at") or 0)
+        except (TypeError, ValueError):
+            cap = 0
+        pts.append((cap, idx, lat_f, lng_f))
+
+    if len(pts) < min_frames:
+        return False, "short_sequence"
+
+    if any(p[0] > 0 for p in pts):
+        pts.sort(key=lambda p: (p[0], p[1]))
+
+    dists = [
+        haversine_km(pts[i][2], pts[i][3], pts[i + 1][2], pts[i + 1][3]) * 1000.0
+        for i in range(len(pts) - 1)
+    ]
+    if not dists:
+        return False, "short_sequence"
+    close_cnt = sum(1 for d in dists if d < close_m)
+    if (close_cnt / len(dists)) >= max_close_ratio:
+        return False, "mostly_duplicate_frames"
+    return True, "ok"
+
+
+def count_informative_detections(detections: list[dict[str, Any]]) -> int:
+    cnt = 0
+    for d in detections:
+        val = str(d.get("value") or "")
+        if val.startswith(INFORMATIVE_DETECTION_PREFIXES):
+            cnt += 1
+    return cnt
+
+
+def check_detections_informative(
+    detections: list[dict[str, Any]],
+    min_count: int = MIN_INFORMATIVE_DETECTIONS,
+) -> tuple[bool, int]:
+    cnt = count_informative_detections(detections)
+    return cnt >= min_count, cnt
+
+
+def evaluate_candidate_offline(
+    cand: dict[str, Any],
+    sequences_map: dict[str, list[dict[str, Any]]],
+    detections_map: dict[str, list[dict[str, Any]]],
+    blacklist: dict[str, set[str]] | None = None,
+) -> tuple[bool, str]:
+    """Pure offline filter check for pytest and --fixtures mode (no network, no token)."""
+    bl = blacklist if blacklist is not None else load_geo_blacklist()
+    if is_blacklisted(cand, bl):
+        return False, "blacklisted"
+    seq_id = str(cand.get("sequence") or "")
+    seq_frames = sequences_map.get(seq_id) or []
+    seq_ok, seq_reason = check_sequence_frames(seq_frames)
+    if not seq_ok:
+        return False, seq_reason
+    dets = detections_map.get(str(cand.get("id") or "")) or []
+    det_ok, _cnt = check_detections_informative(dets)
+    if not det_ok:
+        return False, "empty_road"
+    return True, "ok"
+
+
+def filter_pool_from_fixtures(
+    fixture_source: Path | str | dict[str, Any],
+    blacklist: dict[str, set[str]] | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    data = json.loads(Path(fixture_source).read_text(encoding="utf-8")) if not isinstance(fixture_source, dict) else fixture_source
+    bl = blacklist
+    if bl is None:
+        if isinstance(data.get("blacklist"), dict):
+            raw_bl = data["blacklist"]
+            bl = {
+                "sequences": {str(x).strip() for x in (raw_bl.get("sequences") or []) if str(x).strip()},
+                "authors": {str(x).strip().lower() for x in (raw_bl.get("authors") or []) if str(x).strip()},
+                "ids": {str(x).strip() for x in (raw_bl.get("ids") or []) if str(x).strip()},
+            }
+        else:
+            bl = load_geo_blacklist()
+    sequences_map = data.get("sequences") or {}
+    detections_map = data.get("detections") or {}
+    accepted: list[dict[str, Any]] = []
+    rejected: dict[str, str] = {}
+    for cand in (data.get("candidates") or []):
+        ok, reason = evaluate_candidate_offline(cand, sequences_map, detections_map, bl)
+        if ok:
+            accepted.append(dict(cand))
+        else:
+            rejected[str(cand.get("id") or "")] = reason
+    return accepted, rejected
 
 
 def _get_mapillary_token() -> str:
@@ -278,7 +479,14 @@ def _extract_tile_candidates(tile_xy: tuple[int, int], z: int, tok: str, min_ts_
     return out
 
 
-def _verify_mapillary_candidate(cand: dict[str, Any], tok: str) -> dict[str, Any] | None:
+def _verify_mapillary_candidate(
+    cand: dict[str, Any],
+    tok: str,
+    blacklist: dict[str, set[str]] | None = None,
+) -> dict[str, Any] | None:
+    bl = blacklist if blacklist is not None else load_geo_blacklist()
+    if is_blacklisted(cand, bl):
+        return None
     lid = cand["id"]
     api = (
         f"https://graph.mapillary.com/{urllib.parse.quote(lid)}"
@@ -291,6 +499,15 @@ def _verify_mapillary_candidate(cand: dict[str, Any], tok: str) -> dict[str, Any
     try:
         gd = json.loads(raw.decode("utf-8"))
     except Exception:
+        return None
+
+    creator = (gd.get("creator") or {}).get("username") or "Mapillary"
+    raw_seq = gd.get("sequence") or cand["sequence"]
+    if isinstance(raw_seq, dict):
+        raw_seq = raw_seq.get("id") or cand["sequence"]
+    seq_str = str(raw_seq or "")
+    real_id = str(gd.get("id") or lid)
+    if is_blacklisted({"id": real_id, "sequence": seq_str, "author": str(creator)}, bl):
         return None
 
     cam = str(gd.get("camera_type") or "").lower()
@@ -314,6 +531,35 @@ def _verify_mapillary_candidate(cand: dict[str, Any], tok: str) -> dict[str, Any
         return None
     cap_iso = datetime.fromtimestamp(cap_ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
 
+    # 20c filter 1 & 2: sequence length >= 30 and not mostly < 2m stationary/crawling frames
+    seq_api = (
+        f"https://graph.mapillary.com/images?sequence_ids={urllib.parse.quote(seq_str)}"
+        "&fields=id,computed_geometry,geometry,captured_at&limit=500"
+    )
+    seq_raw = _http_get(seq_api, headers={"Authorization": f"OAuth {tok}"}, timeout=12, retries=2)
+    if not seq_raw:
+        return None
+    try:
+        seq_items = json.loads(seq_raw.decode("utf-8")).get("data") or []
+    except Exception:
+        return None
+    seq_ok, _seq_reason = check_sequence_frames(seq_items)
+    if not seq_ok:
+        return None
+
+    # 20c filter 3: starting frame must have >= MIN_INFORMATIVE_DETECTIONS informative objects (no empty road)
+    det_api = f"https://graph.mapillary.com/{urllib.parse.quote(real_id)}/detections?fields=value"
+    det_raw = _http_get(det_api, headers={"Authorization": f"OAuth {tok}"}, timeout=10, retries=1)
+    if not det_raw:
+        return None
+    try:
+        det_items = json.loads(det_raw.decode("utf-8")).get("data") or []
+    except Exception:
+        return None
+    det_ok, _det_cnt = check_detections_informative(det_items)
+    if not det_ok:
+        return None
+
     turl = gd.get("thumb_256_url") or ""
     if not turl:
         return None
@@ -329,10 +575,9 @@ def _verify_mapillary_candidate(cand: dict[str, Any], tok: str) -> dict[str, Any
     lng = round(float(coords[0]), 5)
     lat = round(float(coords[1]), 5)
     heading = round(float(gd.get("computed_compass_angle") or gd.get("compass_angle") or 0.0), 1)
-    creator = (gd.get("creator") or {}).get("username") or "Mapillary"
 
     return {
-        "id": str(gd.get("id") or lid),
+        "id": real_id,
         "source": "mapillary",
         "lat": lat,
         "lng": lng,
@@ -341,7 +586,7 @@ def _verify_mapillary_candidate(cand: dict[str, Any], tok: str) -> dict[str, Any
         "author": str(creator)[:40],
         "license": "CC-BY-SA-4.0",
         "captured_at": cap_iso,
-        "sequence": str(gd.get("sequence") or cand["sequence"]),
+        "sequence": seq_str,
         "_is_urban": cand.get("is_urban", False),
     }
 
@@ -508,10 +753,11 @@ def build_world_pool(target: int, max_tiles: int, workers: int, min_per_country:
             selected_cands.append(c)
             picked += 1
 
-    print(f"3/4 Verifying {len(selected_cands)} candidates via Graph API + preview quality...", flush=True)
+    blacklist = load_geo_blacklist()
+    print(f"3/4 Verifying {len(selected_cands)} candidates via Graph API + sequence/detections/blacklist...", flush=True)
     verified: list[dict[str, Any]] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
-        futs = [ex.submit(_verify_mapillary_candidate, c, tok) for c in selected_cands]
+        futs = [ex.submit(_verify_mapillary_candidate, c, tok, blacklist) for c in selected_cands]
         done = 0
         for fut in concurrent.futures.as_completed(futs):
             done += 1
@@ -613,8 +859,16 @@ def main() -> None:
     ap.add_argument("--max-tiles", type=int, default=0, help="0 = scan all inhabited z=6 tiles")
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--min-per-country", type=int, default=5)
+    ap.add_argument("--fixtures", default="", help="Offline fixture JSON path for testing filters without network/token")
     ap.add_argument("--out", default="geo_pool.json")
     args = ap.parse_args()
+
+    if args.fixtures:
+        pool, rejected = filter_pool_from_fixtures(args.fixtures)
+        out_path = Path(args.out)
+        out_path.write_text(json.dumps(pool, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"Fixture mode: accepted={len(pool)}, rejected={len(rejected)} -> {out_path}")
+        return
 
     pool = build_world_pool(
         target=args.target,

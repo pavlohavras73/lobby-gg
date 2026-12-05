@@ -4,7 +4,7 @@
  * - страницы — всегда из сети; без сети — офлайн-заглушка;
  * - API, WebSocket, вход/выход — не трогаем вообще.
  */
-const CACHE = "lobby-static-v29";  // v29: stage 18 click-all 34 pages audit, guest silence (0 401s), empty catch fallbacks
+const CACHE = "lobby-static-v30";  // v30: stage 20 geostake unlimited walk, 3D road arrows, pitch guard & reports
 const OFFLINE = "/games/static/offline.html";
 
 const PRECACHE = [

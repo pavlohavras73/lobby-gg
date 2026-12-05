@@ -1,0 +1,848 @@
+{
+  "sequences": {
+    "seq_secret_walk_main": [
+      {
+        "id": "mly_secret_img_1000000000",
+        "lat": 48.848922,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000000000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000001",
+        "lat": 48.84903,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000002000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000002",
+        "lat": 48.849138,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000004000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000003",
+        "lat": 48.849245,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000006000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000004",
+        "lat": 48.849353,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000008000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000005",
+        "lat": 48.849461,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000010000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000006",
+        "lat": 48.849569,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000012000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000007",
+        "lat": 48.849677,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000014000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000008",
+        "lat": 48.849784,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000016000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000009",
+        "lat": 48.849892,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000018000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000010",
+        "lat": 48.85,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000020000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000011",
+        "lat": 48.850108,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000022000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000012",
+        "lat": 48.850216,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000024000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000013",
+        "lat": 48.850323,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000026000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000014",
+        "lat": 48.850431,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000028000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000015",
+        "lat": 48.850539,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000030000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000016",
+        "lat": 48.850647,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000032000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000017",
+        "lat": 48.850755,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000034000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000018",
+        "lat": 48.850862,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000036000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000019",
+        "lat": 48.85097,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000038000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000020",
+        "lat": 48.851078,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000040000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000021",
+        "lat": 48.851186,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000042000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000022",
+        "lat": 48.851294,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000044000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000023",
+        "lat": 48.851401,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000046000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000024",
+        "lat": 48.851509,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000048000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000025",
+        "lat": 48.851617,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000050000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000026",
+        "lat": 48.851725,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000052000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000027",
+        "lat": 48.851833,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000054000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000028",
+        "lat": 48.85194,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000056000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000029",
+        "lat": 48.852048,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000058000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000030",
+        "lat": 48.852156,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000060000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000031",
+        "lat": 48.852264,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000062000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000032",
+        "lat": 48.852372,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000064000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000033",
+        "lat": 48.852479,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000066000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000034",
+        "lat": 48.852587,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000068000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000035",
+        "lat": 48.852695,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000070000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000036",
+        "lat": 48.852803,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000072000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000037",
+        "lat": 48.852911,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000074000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000038",
+        "lat": 48.853018,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000076000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000039",
+        "lat": 48.853126,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000078000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000040",
+        "lat": 48.853234,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000080000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000041",
+        "lat": 48.853342,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000082000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000042",
+        "lat": 48.85345,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000084000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000043",
+        "lat": 48.853557,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000086000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000044",
+        "lat": 48.853665,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000088000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000045",
+        "lat": 48.853773,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000090000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000046",
+        "lat": 48.853881,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000092000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000047",
+        "lat": 48.853989,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000094000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000048",
+        "lat": 48.854096,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000096000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000049",
+        "lat": 48.854204,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000098000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000050",
+        "lat": 48.854312,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000100000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000051",
+        "lat": 48.85442,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000102000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000052",
+        "lat": 48.854527,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000104000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000053",
+        "lat": 48.854635,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000106000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000054",
+        "lat": 48.854743,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000108000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000055",
+        "lat": 48.854851,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000110000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000056",
+        "lat": 48.854959,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000112000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000057",
+        "lat": 48.855066,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000114000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000058",
+        "lat": 48.855174,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000116000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000059",
+        "lat": 48.855282,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000118000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000060",
+        "lat": 48.85539,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000120000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000061",
+        "lat": 48.855498,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000122000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000062",
+        "lat": 48.855605,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000124000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000063",
+        "lat": 48.855713,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000126000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000064",
+        "lat": 48.855821,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000128000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000065",
+        "lat": 48.855929,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000130000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000066",
+        "lat": 48.856037,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000132000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000067",
+        "lat": 48.856144,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000134000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000068",
+        "lat": 48.856252,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000136000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000069",
+        "lat": 48.85636,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000138000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000070",
+        "lat": 48.856468,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000140000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000071",
+        "lat": 48.856576,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000142000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000072",
+        "lat": 48.856683,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000144000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000073",
+        "lat": 48.856791,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000146000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000074",
+        "lat": 48.856899,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000148000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000075",
+        "lat": 48.857007,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000150000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000076",
+        "lat": 48.857115,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000152000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000077",
+        "lat": 48.857222,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000154000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000078",
+        "lat": 48.85733,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000156000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000079",
+        "lat": 48.857438,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000158000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000080",
+        "lat": 48.857546,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000160000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000081",
+        "lat": 48.857654,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000162000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000082",
+        "lat": 48.857761,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000164000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000083",
+        "lat": 48.857869,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000166000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_img_1000000084",
+        "lat": 48.857977,
+        "lng": 2.35,
+        "heading": 0.0,
+        "captured_at": 1700000168000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      }
+    ],
+    "seq_secret_walk_east": [
+      {
+        "id": "mly_secret_cross_2000000000",
+        "lat": 48.850216,
+        "lng": 2.350164,
+        "heading": 90.0,
+        "captured_at": 1700005000000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000001",
+        "lat": 48.850216,
+        "lng": 2.350328,
+        "heading": 90.0,
+        "captured_at": 1700005002000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000002",
+        "lat": 48.850216,
+        "lng": 2.350491,
+        "heading": 90.0,
+        "captured_at": 1700005004000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000003",
+        "lat": 48.850216,
+        "lng": 2.350655,
+        "heading": 90.0,
+        "captured_at": 1700005006000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000004",
+        "lat": 48.850216,
+        "lng": 2.350819,
+        "heading": 90.0,
+        "captured_at": 1700005008000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000005",
+        "lat": 48.850216,
+        "lng": 2.350983,
+        "heading": 90.0,
+        "captured_at": 1700005010000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000006",
+        "lat": 48.850216,
+        "lng": 2.351147,
+        "heading": 90.0,
+        "captured_at": 1700005012000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000007",
+        "lat": 48.850216,
+        "lng": 2.351311,
+        "heading": 90.0,
+        "captured_at": 1700005014000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000008",
+        "lat": 48.850216,
+        "lng": 2.351474,
+        "heading": 90.0,
+        "captured_at": 1700005016000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000009",
+        "lat": 48.850216,
+        "lng": 2.351638,
+        "heading": 90.0,
+        "captured_at": 1700005018000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000010",
+        "lat": 48.850216,
+        "lng": 2.351802,
+        "heading": 90.0,
+        "captured_at": 1700005020000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000011",
+        "lat": 48.850216,
+        "lng": 2.351966,
+        "heading": 90.0,
+        "captured_at": 1700005022000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000012",
+        "lat": 48.850216,
+        "lng": 2.35213,
+        "heading": 90.0,
+        "captured_at": 1700005024000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000013",
+        "lat": 48.850216,
+        "lng": 2.352294,
+        "heading": 90.0,
+        "captured_at": 1700005026000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000014",
+        "lat": 48.850216,
+        "lng": 2.352457,
+        "heading": 90.0,
+        "captured_at": 1700005028000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000015",
+        "lat": 48.850216,
+        "lng": 2.352621,
+        "heading": 90.0,
+        "captured_at": 1700005030000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000016",
+        "lat": 48.850216,
+        "lng": 2.352785,
+        "heading": 90.0,
+        "captured_at": 1700005032000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000017",
+        "lat": 48.850216,
+        "lng": 2.352949,
+        "heading": 90.0,
+        "captured_at": 1700005034000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000018",
+        "lat": 48.850216,
+        "lng": 2.353113,
+        "heading": 90.0,
+        "captured_at": 1700005036000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      },
+      {
+        "id": "mly_secret_cross_2000000019",
+        "lat": 48.850216,
+        "lng": 2.353277,
+        "heading": 90.0,
+        "captured_at": 1700005038000,
+        "img_url": "fixture://geo_test_pano.jpg"
+      }
+    ]
+  }
+}

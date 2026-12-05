@@ -14,8 +14,8 @@
       },
       {
         "svg": "<svg viewBox=\"0 0 48 48\" fill=\"none\"><circle cx=\"24\" cy=\"24\" r=\"18\" stroke=\"#22d3ee\" stroke-width=\"2\" fill=\"rgba(34,211,238,0.12)\"/><ellipse cx=\"24\" cy=\"24\" rx=\"9\" ry=\"18\" stroke=\"#22d3ee\" stroke-width=\"1.5\"/><path d=\"M6 24h36M24 6v36\" stroke=\"#22d3ee\" stroke-width=\"1.5\"/></svg>",
-        "title": "360° панорама",
-        "desc": "Оглядай вулицю: звертай увагу на сонце, мову знаків, архітектуру та природу."
+        "title": "360° панорама й рух",
+        "desc": "Рухайся вулицею за стрілками на дорозі або W/S, звертай на перехрестях і шукай знаки."
       },
       {
         "svg": "<svg viewBox=\"0 0 48 48\" fill=\"none\"><path d=\"M24 6a10 10 0 0 0-10 10c0 7 10 18 10 18s10-11 10-18a10 10 0 0 0-10-10z\" fill=\"rgba(224,16,46,0.2)\" stroke=\"#e0102e\" stroke-width=\"2\"/><circle cx=\"24\" cy=\"16\" r=\"4\" fill=\"#e0102e\"/></svg>",
@@ -36,8 +36,8 @@
       },
       {
         "svg": "<svg viewBox=\"0 0 48 48\" fill=\"none\"><circle cx=\"24\" cy=\"24\" r=\"18\" stroke=\"#22d3ee\" stroke-width=\"2\" fill=\"rgba(34,211,238,0.12)\"/><ellipse cx=\"24\" cy=\"24\" rx=\"9\" ry=\"18\" stroke=\"#22d3ee\" stroke-width=\"1.5\"/><path d=\"M6 24h36M24 6v36\" stroke=\"#22d3ee\" stroke-width=\"1.5\"/></svg>",
-        "title": "360° панорама",
-        "desc": "Осмотри улицу: ищи дорожные знаки, язык вывесок, природу и солнце."
+        "title": "360° панорама и ходьба",
+        "desc": "Иди по улице по стрелкам на дороге или W/S, сворачивай на перекрёстках и ищи знаки."
       },
       {
         "svg": "<svg viewBox=\"0 0 48 48\" fill=\"none\"><path d=\"M24 6a10 10 0 0 0-10 10c0 7 10 18 10 18s10-11 10-18a10 10 0 0 0-10-10z\" fill=\"rgba(224,16,46,0.2)\" stroke=\"#e0102e\" stroke-width=\"2\"/><circle cx=\"24\" cy=\"16\" r=\"4\" fill=\"#e0102e\"/></svg>",
@@ -58,8 +58,8 @@
       },
       {
         "svg": "<svg viewBox=\"0 0 48 48\" fill=\"none\"><circle cx=\"24\" cy=\"24\" r=\"18\" stroke=\"#22d3ee\" stroke-width=\"2\" fill=\"rgba(34,211,238,0.12)\"/><ellipse cx=\"24\" cy=\"24\" rx=\"9\" ry=\"18\" stroke=\"#22d3ee\" stroke-width=\"1.5\"/><path d=\"M6 24h36M24 6v36\" stroke=\"#22d3ee\" stroke-width=\"1.5\"/></svg>",
-        "title": "360° Street View",
-        "desc": "Look around the panorama: study road signs, languages, vegetation, and the sun."
+        "title": "360° Street Walk",
+        "desc": "Walk down streets via road arrows or W/S, turn at intersections, and study signs."
       },
       {
         "svg": "<svg viewBox=\"0 0 48 48\" fill=\"none\"><path d=\"M24 6a10 10 0 0 0-10 10c0 7 10 18 10 18s10-11 10-18a10 10 0 0 0-10-10z\" fill=\"rgba(224,16,46,0.2)\" stroke=\"#e0102e\" stroke-width=\"2\"/><circle cx=\"24\" cy=\"16\" r=\"4\" fill=\"#e0102e\"/></svg>",
@@ -80,8 +80,8 @@
       },
       {
         "svg": "<svg viewBox=\"0 0 48 48\" fill=\"none\"><circle cx=\"24\" cy=\"24\" r=\"18\" stroke=\"#22d3ee\" stroke-width=\"2\" fill=\"rgba(34,211,238,0.12)\"/><ellipse cx=\"24\" cy=\"24\" rx=\"9\" ry=\"18\" stroke=\"#22d3ee\" stroke-width=\"1.5\"/><path d=\"M6 24h36M24 6v36\" stroke=\"#22d3ee\" stroke-width=\"1.5\"/></svg>",
-        "title": "360°-Panorama",
-        "desc": "Erkunde die Straße: Achte auf Schilder, Sprache, Vegetation und den Sonnenstand."
+        "title": "360°-Straßenlauf",
+        "desc": "Gehe über Straßenpfeile oder W/S vorwärts, biege an Kreuzungen ab und lies Schilder."
       },
       {
         "svg": "<svg viewBox=\"0 0 48 48\" fill=\"none\"><path d=\"M24 6a10 10 0 0 0-10 10c0 7 10 18 10 18s10-11 10-18a10 10 0 0 0-10-10z\" fill=\"rgba(224,16,46,0.2)\" stroke=\"#e0102e\" stroke-width=\"2\"/><circle cx=\"24\" cy=\"16\" r=\"4\" fill=\"#e0102e\"/></svg>",

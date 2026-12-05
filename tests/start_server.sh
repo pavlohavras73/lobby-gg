@@ -12,6 +12,9 @@ export QUICKPLAY_TIMEOUT="${QUICKPLAY_TIMEOUT:-1.5}"
 trap 'pkill -P ${SRV:-0} 2>/dev/null || true; kill ${SRV:-0} 2>/dev/null || true; wait ${SRV:-0} 2>/dev/null || true; rm -rf "$T"' EXIT  # || true: под bash -e (GitHub Actions) код 143 убитого сервера иначе валит шаг
 mkdir -p "$T/data"
 cp -r "$ROOT"/*.py "$ROOT/static" "$T/"
+[ -f "$ROOT/geo_pool.json" ] && cp "$ROOT/geo_pool.json" "$T/"
+[ -d "$ROOT/tools" ] && cp -r "$ROOT/tools" "$T/"
+[ -d "$ROOT/tests/fixtures" ] && mkdir -p "$T/tests" && cp -r "$ROOT/tests/fixtures" "$T/tests/"
 sed -i "s#/app/static#$T/static#g; s#\"/data/#\"$T/data/#g; s#'/data/#'$T/data/#g" "$T"/*.py
 python3 -c "
 with open('$T/server.py', 'a') as f:

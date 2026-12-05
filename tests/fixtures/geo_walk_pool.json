@@ -1,0 +1,15 @@
+[
+  {
+    "id": "mly_secret_img_1000000010",
+    "source": "mapillary",
+    "sequence": "seq_secret_walk_main",
+    "lat": 48.85,
+    "lng": 2.35,
+    "heading": 0.0,
+    "country": "FR",
+    "author": "FixtureAuthor",
+    "license": "CC-BY-SA-4.0",
+    "captured_at": "2024-05-10",
+    "img_url": "fixture://geo_test_pano.jpg"
+  }
+]
