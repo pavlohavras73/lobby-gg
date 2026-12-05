@@ -242,7 +242,7 @@ def test_real_pool_ships_next_to_code(monkeypatch):
     assert pool_path.stat().st_size <= 3 * 1024 * 1024, "geo_pool.json exceeds 3 MB"
 
     pool = geostake.load_geo_pool()
-    assert len(pool) >= 3000
+    assert len(pool) >= 2500   # после фильтров качества 20c (короткие, «пробки», пустые дороги): 2832
     assert all(
         p.get("lat") is not None
         and p.get("lng") is not None
@@ -754,3 +754,15 @@ def test_seq_fetch_failure_is_not_cached(monkeypatch):
     geostake._MAPILLARY_SEQ_CACHE["S1"]["retry_at"] = 0              # прошло 20 с
     got, done = geostake._ensure_seq_loaded("S1", target_id="f2")
     assert [f["id"] for f in got] == [f["id"] for f in frames] and done is True and calls["n"] == 2
+
+
+def test_register_limit_counts_only_created_accounts(client, monkeypatch):
+    """Опечатки/занятое имя не должны блокировать регистрацию всей квартире на одном IP (было: 5 любых попыток/час)."""
+    import server
+    for i in range(12):   # 12 неудачных попыток (короткий пароль)
+        assert client.post("/auth/register", json={"username": f"fam{i}", "password": "1"}).json()["ok"] is False
+    for i in range(10):   # всё равно можно создать 10 аккаунтов
+        r = client.post("/auth/register", json={"username": f"fam_ok{i}", "password": "secret123"}).json()
+        assert r["ok"] is True, (i, r)
+    r = client.post("/auth/register", json={"username": "fam_ok_x", "password": "secret123"}).json()
+    assert r["ok"] is False and "много" in r["error"]

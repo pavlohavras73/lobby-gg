@@ -185,6 +185,11 @@ def _rate_ok(bucket, key, limit, window):
             _RL.pop(kk, None)
     return True
 
+def _rate_full(bucket, key, limit, window):
+    """Проверка без записи попытки."""
+    now = time.time()
+    return len([t for t in _RL.get((bucket, key), []) if now - t < window]) >= limit
+
 _UNSAFE = re.compile(r"[<>\"'`&\x00-\x1f]")
 
 def _clean(v, maxlen=300):
@@ -248,6 +253,7 @@ LOGIN_PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
     .lead{font-size:15.5px}
     .feats{margin-top:20px}
   }
+  button:disabled{opacity:.55;cursor:wait}
 </style></head><body>
 <header class="top">
   <a class="brand" href="/games/login" aria-label="Lobby.gg"><svg class="lgg-mark" viewBox="0 0 64 64"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4a5c"/><stop offset=".55" stop-color="#ff2238"/><stop offset="1" stop-color="#a50c1e"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="18" fill="url(#lg1)"/><path d="M23 17v25h15" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="46.5" cy="42" r="4.6" fill="#fff"/></svg><span class="lgg-word">Lobby<i>.gg</i></span></a>
@@ -266,13 +272,13 @@ LOGIN_PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
     <div class="tabs"><button id="tabLogin" onclick="showTab('login')" data-i18n="t_login">Sign in</button>
     <button id="tabReg" class="off" onclick="showTab('reg')" data-i18n="t_reg">Sign up</button></div>
     <div id="loginForm">
-      <input id="lu" placeholder="Username" data-i18n-ph="ph_user" maxlength="20" autocomplete="username">
+      <input id="lu" placeholder="Username" data-i18n-ph="ph_user" maxlength="20" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
       <input id="lp" type="password" placeholder="Password" data-i18n-ph="ph_pass" maxlength="40" autocomplete="current-password">
       <button onclick="doLogin()" data-i18n="b_login">Sign in →</button>
       <button type="button" onclick="loginDemo()" style="margin-top:10px;background:rgba(255,255,255,.05);border:1px solid var(--border);color:#fff;box-shadow:none;font-size:13px;padding:10px;width:100%" data-i18n="b_demo">⚡ 1-Click Demo Login</button>
     </div>
     <div id="regForm" class="hide">
-      <input id="ru" placeholder="Pick a username" data-i18n-ph="ph_user2" maxlength="20" autocomplete="username">
+      <input id="ru" placeholder="Pick a username" data-i18n-ph="ph_user2" maxlength="20" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
       <input id="rp" type="password" placeholder="Pick a password" data-i18n-ph="ph_pass2" maxlength="40" autocomplete="new-password">
       <button onclick="doReg()" data-i18n="b_reg">Create account →</button>
       <div class="hint" data-i18n="hint">Username: 3–20 latin letters, digits or _</div>
@@ -330,19 +336,30 @@ function applyL(){
 document.getElementById('langbar').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
   LANG=b.dataset.lang;try{localStorage.setItem('jg_lang',LANG);}catch(x){}applyL();});
 applyL();
-document.addEventListener('keydown',e=>{if(e.key==='Enter'){
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.repeat){e.preventDefault();
   document.getElementById('loginForm').classList.contains('hide')?doReg():doLogin();}});
+var BUSY=false;
+async function authPost(url,u,p,btnSel,fb){
+  if(BUSY)return;                       /* Enter + тап / двойной тап не шлют запрос дважды */
+  var st=document.getElementById('status'),btn=document.querySelector(btnSel);
+  BUSY=true;st.textContent='';if(btn)btn.disabled=true;
+  try{
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:u.trim().toLowerCase(),password:p})});
+    const d=await r.json();
+    if(d.ok){location.href='/games';return;}
+    st.textContent=serr(d.error,fb);
+  }catch(x){st.textContent=tr(fb);}
+  BUSY=false;if(btn)btn.disabled=false;
+}
 function showTab(t){
   document.getElementById('loginForm').classList.toggle('hide', t!=='login');
   document.getElementById('regForm').classList.toggle('hide', t!=='reg');
   document.getElementById('tabLogin').classList.toggle('off', t!=='login');
   document.getElementById('tabReg').classList.toggle('off', t!=='reg');
 }
-async function doLogin(){
-  const r = await fetch('/games/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({username:document.getElementById('lu').value,password:document.getElementById('lp').value})});
-  const d = await r.json();
-  if(d.ok) location.href='/games'; else document.getElementById('status').textContent = serr(d.error,'e_login');
+function doLogin(){
+  return authPost('/games/auth/login',document.getElementById('lu').value,document.getElementById('lp').value,'#loginForm button[onclick="doLogin()"]','e_login');
 }
 function loginDemo(){
   document.getElementById('lu').value = 'demo';
@@ -354,11 +371,8 @@ try {
     setTimeout(loginDemo, 100);
   }
 } catch(e){}
-async function doReg(){
-  const r = await fetch('/games/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({username:document.getElementById('ru').value,password:document.getElementById('rp').value})});
-  const d = await r.json();
-  if(d.ok) location.href='/games'; else document.getElementById('status').textContent = serr(d.error,'e_reg');
+function doReg(){
+  return authPost('/games/auth/register',document.getElementById('ru').value,document.getElementById('rp').value,'#regForm button','e_reg');
 }
 </script></body></html>"""
 
@@ -1394,7 +1408,10 @@ async def login_page():
 
 @app.post("/auth/register")
 async def auth_register(request: Request, response: Response):
-    if not _rate_ok("register", _client_ip(request), 5, 3600):
+    ip = _client_ip(request)
+    # Попытки (опечатки, занятое имя) — мягкий лимит. Новые аккаунты с одного IP — отдельный лимит, считаются
+    # только успешные: семья на одном Wi-Fi / мобильный CGNAT не должны блокироваться чужими опечатками.
+    if not _rate_ok("register_try", ip, 30, 600) or _rate_full("register", ip, 10, 3600):
         return JSONResponse({"ok": False, "error": "Слишком много попыток, подождите"})
     body = await request.json()
     username = (body.get("username") or "").strip().lower()[:20]
@@ -1411,6 +1428,7 @@ async def auth_register(request: Request, response: Response):
                 (username, salt, _hash_pw(password, salt), "member",
                  __import__("datetime").datetime.now().isoformat()))
     con.commit(); con.close()
+    _rate_ok("register", ip, 10, 3600)   # засчитываем созданный аккаунт
     token = _make_session(username, "member")
     resp = JSONResponse({"ok": True})
     resp.set_cookie("jsession", token, max_age=60*60*24*90, httponly=True, secure=True, samesite="lax", path="/games")
