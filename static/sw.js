@@ -4,7 +4,7 @@
  * - страницы — всегда из сети; без сети — офлайн-заглушка;
  * - API, WebSocket, вход/выход — не трогаем вообще.
  */
-const CACHE = "lobby-static-v32";  // v32: arrows — big tangled pictures (24→96 cells), long winding lines, no single-cell arrows
+const CACHE = "lobby-static-v33";  // v33: arrows — win now starts with reduced motion (loop used to stop before the win check)
 const OFFLINE = "/games/static/offline.html";
 
 const PRECACHE = [

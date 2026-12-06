@@ -71,6 +71,23 @@ with sync_playwright() as p:
     anim_name = rmpg.evaluate("() => getComputedStyle(document.querySelector('#tut .tut-hand')).animationName")
     if not rmpg.locator("#tut.on").is_visible() or anim_name != "none":
         bad.append(f"tut reduced-motion: visible={rmpg.locator('#tut.on').is_visible()} anim={anim_name}")
+    # без анимаций (iPhone «Уменьшение движения») нет частиц шлейфа — победа всё равно должна наступить
+    rmpg.goto(f"{BASE}/arrows?debug=1", wait_until="load")
+    rmpg.wait_for_function("window.__arrows && document.getElementById('bPlay').textContent.length > 0", timeout=8000)
+    rmpg.evaluate("__arrows.open(4)")
+    rmpg.wait_for_timeout(300)
+    for _ in range(400):
+        ids = rmpg.evaluate("__arrows.free()")
+        if not ids:
+            break
+        rmpg.evaluate(f"__arrows.tapSnake({ids[0]})")
+        rmpg.wait_for_timeout(60)
+    rmpg.wait_for_timeout(2500)
+    rms = rmpg.evaluate("({left: __arrows.G.left, done: __arrows.G.done, modal: document.getElementById('modal').classList.contains('on')})")
+    if not (rms["left"] == 0 and rms["done"] and rms["modal"]):
+        bad.append(f"reduced-motion: уровень пройден, но победы нет {rms}")
+    else:
+        print("reduced-motion lv4 win: OK")
     rmctx.close()
     print("tut first-launch / disappear / reload / reduced-motion: OK" if not bad else f"tut FAIL: {bad}")
 

@@ -357,6 +357,7 @@
     const c = G.cam;
     if (!drag && (Math.abs(c.vx) > 1 || Math.abs(c.vy) > 1)) return true;
     if (G.shake > 0 || G.hint !== null || G.particles.length > 0) return true;
+    if (G.left === 0 && !G.done && !G.lost) return true; // все линии сняты — нужен ещё кадр, чтобы начать победу (без частиц цикл иначе засыпал)
     if (G.reveal >= 0 && (!G.cardShown || G.reveal <= G.revealDur)) return true;
     for (let i = 0; i < G.snakes.length; i++) {
       const s = G.snakes[i];
@@ -399,7 +400,7 @@
           const p = trackPos(s, s.ph + s.tiles.length - 1);
           G.particles.push({ x: p[0], y: p[1], vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2, life: 0.35, max: 0.35, col: color(s) });
         }
-        if (s.ph > s.tiles.length + G.cols + G.rows + 2) s.st = "gone";
+        if (s.ph > s.tiles.length + G.cols + G.rows + 2) { s.st = "gone"; flying--; }
       }
     }
     if (!G.cacheReady && !anyGrowing && G.reveal < 0) buildStaticCache();
