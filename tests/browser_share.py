@@ -147,9 +147,25 @@ def test_single_player_share():
         page.wait_for_timeout(300)
         print("Shuttle share OK!")
 
+        # 8. Arrows
+        print("Checking arrows share...")
+        page.goto(f"{BASE}/arrows?debug=1", wait_until="networkidle")
+        page.wait_for_function("document.getElementById('bPlay').textContent.length > 0", timeout=8000)
+        page.evaluate("__arrows.open(1)")
+        for _ in range(30):
+            free = page.evaluate("__arrows.free()")
+            if not free:
+                break
+            page.evaluate("__arrows.free().forEach(id => __arrows.tapSnake(id))")
+            page.wait_for_timeout(20)
+        page.wait_for_selector("#mShare:visible", timeout=6000)
+        page.click("#mShare")
+        page.wait_for_timeout(300)
+        print("Arrows share OK!")
+
         assert not errors, f"Page errors encountered: {errors}"
         b.close()
-        print("ALL 7 SINGLE PLAYER SHARE CHECKS PASSED!")
+        print("ALL 8 SINGLE PLAYER SHARE CHECKS PASSED!")
 
 if __name__ == "__main__":
     test_single_player_share()

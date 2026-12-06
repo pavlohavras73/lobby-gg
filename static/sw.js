@@ -4,7 +4,7 @@
  * - страницы — всегда из сети; без сети — офлайн-заглушка;
  * - API, WebSocket, вход/выход — не трогаем вообще.
  */
-const CACHE = "lobby-static-v30";  // v30: stage 20 geostake unlimited walk, 3D road arrows, pitch guard & reports
+const CACHE = "lobby-static-v31";  // v31: stage 21 arrows tutorial, offscreen canvas & on-demand render, PC keys, share & offline cache
 const OFFLINE = "/games/static/offline.html";
 
 const PRECACHE = [
@@ -28,6 +28,10 @@ const PRECACHE = [
   "/games/static/manifest.json",
   "/games/static/manifest.webmanifest",
   "/games/static/race/engine.js",
+  "/games/static/arrows.html",
+  "/games/static/arrows/gen.js",
+  "/games/static/arrows/game.js",
+  "/games/static/arrows/levels.json",
   "/games/static/shuttle/data.js",
   "/games/static/shuttle/save.js",
   "/games/static/shuttle/sprites.js",
@@ -81,7 +85,8 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin || !url.pathname.startsWith("/games/")) return;
 
   if (req.mode === "navigate") {
-    e.respondWith(fetch(req).catch(() => caches.match(OFFLINE)));
+    const fallback = url.pathname === "/games/arrows" ? "/games/static/arrows.html" : OFFLINE;
+    e.respondWith(fetch(req).catch(() => caches.match(fallback)));
     return;
   }
   if (url.pathname.startsWith("/games/static/")) {

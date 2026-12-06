@@ -1,6 +1,10 @@
-"""tests/browser_arrows.py — «Стрелки 2.0»: бот проходит уровни 1, 10, 40, 60 без потери сердец; удар отнимает сердце;
-после последней линии раскрывается картинка и показывается окно победы со звёздами; 0 ошибок в консоли; нет горизонтального скролла.
-Уровень 1 — настоящими кликами по экрану (проверка попадания), остальные — через __arrows.tapSnake (быстро).
+"""tests/browser_arrows.py — «Стрелки 2.0»:
+- обучение на 1-м уровне: рука есть при первом запуске, пропадает после первого успешного тапа, при повторном запуске её нет;
+  при prefers-reduced-motion рука стоит без анимации; первый удар показывает тост «Линия упёрлась…»;
+- в покое 0 перерисовок canvas за 2 с;
+- клавиши 0 / + / - / H / стрелки / Esc работают на ПК;
+- бот проходит уровни 1, 10, 40, 60; удар снимает сердце; в окне победы есть кнопка «Поделиться» и клик по ней копирует текст без ошибок;
+- 0 ошибок в консоли; нет горизонтального скролла.
 Запуск: source tests/serve_like_prod.sh PORT; LOBBY_BASE=http://127.0.0.1:PORT/games uv run --with playwright python tests/browser_arrows.py
 """
 import os, sys, time
@@ -11,10 +15,73 @@ from browser_reconnect import CHROMIUM
 BASE = os.environ.get("LOBBY_BASE", "http://127.0.0.1:18090/games").rstrip("/")
 SHOTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "qa_shots", "arrows"); os.makedirs(SHOTS, exist_ok=True)
 bad = []
+
+IDLE_JS = """() => new Promise(resolve => {
+  const c = document.getElementById('cv').getContext('2d');
+  let draws = 0;
+  const orig = c.setTransform.bind(c);
+  c.setTransform = function(...a) { draws++; return orig(...a); };
+  setTimeout(() => { c.setTransform = orig; resolve(draws); }, 2000);
+})"""
+
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path=CHROMIUM, headless=True) if CHROMIUM else p.chromium.launch(headless=True)
+    launch_kw = {"headless": True, "args": ["--no-sandbox"]}
+    if CHROMIUM:
+        launch_kw["executable_path"] = CHROMIUM
+    b = p.chromium.launch(**launch_kw)
+
+    # 1. Проверка сохранения флага обучения (первый запуск -> тап -> повторный запуск) и prefers-reduced-motion
+    tctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    tctx.add_init_script("try{localStorage.setItem('jg_lang','ru')}catch(e){}")
+    tpg = tctx.new_page()
+    terrs = []
+    tpg.on("pageerror", lambda e: terrs.append("JS: " + str(e)[:160]))
+    tpg.on("console", lambda m: m.type == "error" and terrs.append("console: " + m.text[:160]))
+    tpg.goto(f"{BASE}/arrows", wait_until="load")
+    tpg.wait_for_function("document.getElementById('bPlay').textContent.length > 0", timeout=8000)
+    tpg.click("#bPlay")
+    tpg.wait_for_timeout(400)
+    if not tpg.locator("#tut.on").is_visible():
+        bad.append("tut: нет руки при первом запуске уровня 1")
+    cap_txt = tpg.locator("#tutCaption").inner_text()
+    if "Тапни линию" not in cap_txt:
+        bad.append(f"tut: неверная подпись '{cap_txt}'")
+    hx, hy = tpg.evaluate("() => { const r = document.querySelector('#tut .tut-ring').getBoundingClientRect(); return [r.left + r.width/2, r.top + r.height/2]; }")
+    tpg.mouse.click(hx, hy)
+    tpg.wait_for_timeout(120)
+    if tpg.locator("#tut.on").is_visible():
+        bad.append("tut: рука не пропала после первого тапа")
+    # Повторный запуск (перезагрузка страницы + старт уровня 1)
+    tpg.goto(f"{BASE}/arrows", wait_until="load")
+    tpg.wait_for_function("document.getElementById('bPlay').textContent.length > 0", timeout=8000)
+    tpg.click("#bPlay")
+    tpg.wait_for_timeout(350)
+    if tpg.locator("#tut.on").is_visible():
+        bad.append("tut: рука появилась при повторном запуске уровня 1")
+    bad += [f"tut {e}" for e in terrs]
+    tctx.close()
+
+    rmctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, reduced_motion="reduce")
+    rmctx.add_init_script("try{localStorage.setItem('jg_lang','ru')}catch(e){}")
+    rmpg = rmctx.new_page()
+    rmpg.goto(f"{BASE}/arrows", wait_until="load")
+    rmpg.wait_for_function("document.getElementById('bPlay').textContent.length > 0", timeout=8000)
+    rmpg.click("#bPlay")
+    rmpg.wait_for_timeout(250)
+    anim_name = rmpg.evaluate("() => getComputedStyle(document.querySelector('#tut .tut-hand')).animationName")
+    if not rmpg.locator("#tut.on").is_visible() or anim_name != "none":
+        bad.append(f"tut reduced-motion: visible={rmpg.locator('#tut.on').is_visible()} anim={anim_name}")
+    rmctx.close()
+    print("tut first-launch / disappear / reload / reduced-motion: OK" if not bad else f"tut FAIL: {bad}")
+
+    # 2. Основной прогон 390×844 и 1280×800: покой 0 перерисовок, клавиши, уровни 1/10/40/60, удар, Поделиться
     for vw, vh, mob in ((390, 844, True), (1280, 800, False)):
-        ctx = b.new_context(viewport={"width": vw, "height": vh}, is_mobile=mob, has_touch=mob)
+        ctx = b.new_context(
+            viewport={"width": vw, "height": vh},
+            is_mobile=mob,
+            has_touch=mob,
+            permissions=["clipboard-read", "clipboard-write"],
+        )
         ctx.add_init_script("try{localStorage.setItem('jg_lang','ru')}catch(e){}")
         pg = ctx.new_page()
         errs = []
@@ -23,18 +90,57 @@ with sync_playwright() as p:
         pg.goto(f"{BASE}/arrows?debug=1", wait_until="load")
         pg.wait_for_function("document.getElementById('bPlay').textContent.length > 0", timeout=8000)
         if vw == 390: pg.screenshot(path=f"{SHOTS}/home_{vw}.png")
+
+        # Проверка 0 перерисовок canvas за 2 с в покое
+        pg.evaluate("__arrows.open(10)")
+        pg.wait_for_timeout(1100)  # ждём завершения стартового вырастания линий
+        idle_draws = pg.evaluate(IDLE_JS)
+        if idle_draws != 0:
+            bad.append(f"{vw}px в покое {idle_draws} перерисовок за 2 с (ожидалось 0)")
+        print(f"{vw}px idle 2s draws={idle_draws} {'OK' if idle_draws == 0 else 'FAIL'}")
+
+        # Проверка клавиш +, -, стрелки/WASD, 0, H на ПК (и общей работы обработчика)
+        if not mob:
+            s_fit = pg.evaluate("__arrows.G.cam.fit")
+            pg.keyboard.press("+")
+            pg.keyboard.press("+")
+            s_plus = pg.evaluate("__arrows.G.cam.s")
+            if not (s_plus > s_fit * 1.3):
+                bad.append(f"{vw}px клавиша + не увеличила зум ({s_fit} -> {s_plus})")
+            pg.keyboard.press("-")
+            s_minus = pg.evaluate("__arrows.G.cam.s")
+            if not (s_minus < s_plus):
+                bad.append(f"{vw}px клавиша - не уменьшила зум ({s_plus} -> {s_minus})")
+            x_before = pg.evaluate("__arrows.G.cam.x")
+            pg.keyboard.press("ArrowRight")
+            x_after = pg.evaluate("__arrows.G.cam.x")
+            if x_after == x_before:
+                bad.append(f"{vw}px ArrowRight не сдвинула камеру")
+            pg.keyboard.press("0")
+            s_zero = pg.evaluate("__arrows.G.cam.s")
+            if abs(s_zero - s_fit) > 0.01:
+                bad.append(f"{vw}px клавиша 0 не вписала поле ({s_zero} != {s_fit})")
+            hints_before = pg.evaluate("__arrows.G.hints")
+            pg.keyboard.press("h")
+            st_h = pg.evaluate("({hints: __arrows.G.hints, hasHint: __arrows.G.hint !== null})")
+            if st_h["hints"] != hints_before - 1 or not st_h["hasHint"]:
+                bad.append(f"{vw}px клавиша H не включила подсказку: {st_h}")
+            print(f"{vw}px клавиши + / - / ArrowRight / 0 / H: OK")
+
         for lvl in (1, 10, 40, 60):
             pg.evaluate(f"__arrows.open({lvl})")
             pg.wait_for_timeout(700)
             if vw == 390: pg.screenshot(path=f"{SHOTS}/lv{lvl}_start_{vw}.png")
             total = pg.evaluate("__arrows.G.total")
-            # удар: тапнуть заблокированную линию (если есть) → минус сердце, потом играть дальше с 4 сердцами
+            # удар: тапнуть заблокированную линию (если есть) → минус сердце + одноразовый тост
             if lvl == 10:
                 blk = pg.evaluate("__arrows.blocked()")
                 if blk:
                     pg.evaluate(f"__arrows.tapSnake({blk[0]})")
                     pg.wait_for_timeout(450)
                     if pg.evaluate("__arrows.G.hearts") != 4: bad.append(f"{vw} lv{lvl}: удар не снял сердце")
+                    if "Линия упёрлась" not in pg.locator("#toast").inner_text():
+                        bad.append(f"{vw} lv{lvl}: нет тоста про упёршуюся линию")
             t0 = time.time(); steps = 0
             while time.time() - t0 < 90:
                 free = pg.evaluate("__arrows.free()")
@@ -57,6 +163,24 @@ with sync_playwright() as p:
             exp_h = 4 if lvl == 10 else 5
             ok = st["left"] == 0 and st["done"] and st["hearts"] == exp_h and st["stars"] == (3 if exp_h == 5 else 2)
             if not ok: bad.append(f"{vw} lv{lvl}: {st}")
+
+            # Проверка кнопки «Поделиться» в окне победы и закрытия по Esc
+            if lvl == 1:
+                share_btn = pg.locator("#mShare:visible")
+                if share_btn.count() != 1:
+                    bad.append(f"{vw} lv1: нет видимой кнопки Поделиться (#mShare)")
+                else:
+                    share_btn.click()
+                    pg.wait_for_timeout(250)
+                    clip = pg.evaluate("() => navigator.clipboard.readText()")
+                    if "Звезда" not in clip or "1" not in clip or "⭐⭐⭐" not in clip:
+                        bad.append(f"{vw} lv1: неверный текст Поделиться: {clip!r}")
+                if not mob:
+                    pg.keyboard.press("Escape")
+                    pg.wait_for_timeout(150)
+                    if pg.locator("#modal.on").is_visible():
+                        bad.append(f"{vw} lv1: Esc не закрыл окно победы")
+
             print(f"{vw}px lv{lvl:2} линий={total} {'OK' if ok else 'FAIL'} {st}")
         pg.evaluate("document.getElementById('bAlbum') && 0")
         pg.goto(f"{BASE}/arrows", wait_until="load")

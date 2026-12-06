@@ -33,7 +33,7 @@
     padding: calc(8px + var(--st)) calc(10px + var(--sr)) 6px calc(10px + var(--sl)); pointer-events: none;
     background: linear-gradient(180deg, rgba(7,7,12,.95) 40%, rgba(7,7,12,0)); }
   body.playing #hud { display: flex; }
-  .hb { pointer-events: auto; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; flex: none;
+  .hb { pointer-events: auto; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; flex: none;
     background: rgba(255,255,255,.06); border: 1px solid var(--line); font-size: 18px; font-weight: 900; }
   .hb:active { transform: scale(.9); }
   .hmid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -63,8 +63,8 @@
     padding: calc(14px + var(--st)) calc(16px + var(--sr)) calc(24px + var(--sb)) calc(16px + var(--sl)); background: var(--bg); }
   .screen.on { display: block; }
   .top { display: flex; align-items: center; gap: 10px; }
-  .top h2 { margin: 0; font-size: 22px; font-weight: 1000; text-transform: uppercase; letter-spacing: .05em; }
-  .back { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--line);
+  .top h2 { margin: 0; font-size: 22px; font-weight: 1000; text-transform: uppercase; letter-spacing: .05em; text-wrap: balance; }
+  .back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--line);
     background: rgba(255,255,255,.05); font-weight: 800; font-size: 14px; text-decoration: none; color: var(--text); }
   #home { background: radial-gradient(80% 50% at 50% 105%, rgba(255,46,99,.2), transparent 60%), radial-gradient(60% 40% at 85% 0%, rgba(61,226,255,.16), transparent 60%), var(--bg); }
   .logo { margin: 7vh 0 0; text-align: center; }
@@ -76,10 +76,12 @@
     text-transform: uppercase; color: #0a0a10; background: var(--acid); box-shadow: 0 6px 0 #6f9a17, 0 0 30px rgba(198,255,61,.3); }
   .cta:active { transform: translateY(4px); box-shadow: 0 2px 0 #6f9a17; }
   .row2 { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
-  .sub { padding: 12px 20px; border-radius: 14px; font-weight: 800; border: 1px solid var(--line); background: rgba(255,255,255,.05); }
+  .sub { min-height: 44px; min-width: 44px; padding: 11px 20px; border-radius: 14px; font-weight: 800; border: 1px solid var(--line); background: rgba(255,255,255,.05);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
   .htop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .langbar { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(18,18,26,.9); border: 1px solid var(--line); }
   .langbar button { font-weight: 800; font-size: 11px; padding: 0 9px; min-height: 36px; border-radius: 999px; color: var(--dim); letter-spacing: .03em; }
+  @media (pointer: coarse) { .langbar button { min-height: 44px; min-width: 44px; } }
   .langbar button.active { background: var(--hot); color: #fff; box-shadow: 0 0 12px rgba(255,46,99,.45); }
   .count { text-align: center; color: var(--dim); font-size: 13px; margin-top: 16px; }
 
@@ -102,7 +104,7 @@
   .card { width: min(360px, 100%); border-radius: 24px; padding: 22px 20px 18px; background: var(--panel); border: 1px solid var(--line); text-align: center;
     box-shadow: 0 24px 70px rgba(0,0,0,.6); animation: up .35s cubic-bezier(.2,1.4,.4,1) both; }
   @keyframes up { from { transform: translateY(30px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
-  .card h3 { margin: 0; font-size: 26px; font-weight: 1000; text-transform: uppercase; }
+  .card h3 { margin: 0; font-size: 26px; font-weight: 1000; text-transform: uppercase; text-wrap: balance; }
   .card .pname { color: var(--acid); font-size: 15px; font-weight: 800; margin-top: 4px; }
   .stars { display: flex; justify-content: center; gap: 8px; margin: 14px 0 2px; font-size: 34px; }
   .stars span { filter: grayscale(1); opacity: .25; }
@@ -111,12 +113,38 @@
   .card .btns { display: grid; gap: 10px; margin-top: 16px; }
   .card .btns .cta { margin: 0; min-width: 0; padding: 14px; font-size: 17px; }
   .card .btns > * { margin: 0 !important; }
+  .card .share { width: 100%; border-color: rgba(61,226,255,.34); background: rgba(61,226,255,.1); color: var(--text); }
   .card .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .card .pair .sub { padding: 12px 8px; }
+  .card .pair .sub { padding: 11px 8px; }
   .card p { color: var(--dim); margin: 8px 0 0; font-size: 14px; }
-  #toast { position: fixed; left: 50%; bottom: calc(80px + var(--sb)); transform: translateX(-50%); z-index: 15; padding: 9px 16px; border-radius: 999px;
-    background: rgba(0,0,0,.72); border: 1px solid var(--line); font-size: 13px; font-weight: 700; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+  #toast { position: fixed; left: 50%; bottom: calc(80px + var(--sb)); transform: translateX(-50%); z-index: 15; max-width: calc(100vw - 24px);
+    padding: 9px 16px; border-radius: 18px; background: rgba(10,10,16,.88); border: 1px solid var(--line); font-size: 13px; font-weight: 700;
+    text-align: center; overflow-wrap: break-word; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #toast.on { opacity: 1; }
+  #tut { position: fixed; inset: 0; z-index: 14; display: none; pointer-events: none; }
+  body.playing #tut.on { display: block; }
+  #tutCaption { position: absolute; left: 50%; top: calc(74px + var(--st)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 28px);
+    padding: 9px 16px; border-radius: 999px; background: rgba(17,16,26,.94); border: 1.5px solid var(--acid); color: var(--text);
+    font-size: 14px; font-weight: 800; text-align: center; text-wrap: balance; overflow-wrap: break-word;
+    box-shadow: 0 8px 26px rgba(0,0,0,.55), 0 0 18px rgba(198,255,61,.2); }
+  #tutPtr { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  .tut-ring { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%;
+    border: 2.5px solid var(--acid); opacity: .65; box-shadow: 0 0 12px rgba(198,255,61,.45); }
+  .tut-hand { position: absolute; left: -24px; top: -3px; width: 46px; height: 46px; filter: drop-shadow(0 6px 12px rgba(0,0,0,.75)); }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.rm) .tut-hand { animation: tutTap 1.15s ease-in-out infinite; }
+    html:not(.rm) .tut-ring { animation: tutPulse 1.15s ease-out infinite; }
+  }
+  @keyframes tutTap {
+    0%, 100% { transform: translate3d(6px, 12px, 0) scale(1); }
+    45% { transform: translate3d(0, 0, 0) scale(.9); }
+    60% { transform: translate3d(0, 0, 0) scale(.9); }
+  }
+  @keyframes tutPulse {
+    0%, 35% { transform: scale(.55); opacity: 0; }
+    50% { transform: scale(.95); opacity: .95; }
+    100% { transform: scale(1.55); opacity: 0; }
+  }
   @media (prefers-reduced-motion: reduce) { .card, .stars span.on, .heart.breaking { animation: none; } .logo h1 { transform: none; } }
 </style>
 </head>
@@ -135,6 +163,15 @@
 <div id="bar">
   <button class="bb" id="bHint" type="button"><span>💡</span><span class="n" id="hHints">3</span></button>
   <button class="bb" id="bFit" type="button" aria-label="fit">⤢</button>
+</div>
+<div id="tut" aria-hidden="true">
+  <div id="tutCaption"></div>
+  <div id="tutPtr">
+    <span class="tut-ring"></span>
+    <svg class="tut-hand" viewBox="0 0 48 48" width="46" height="46" fill="none">
+      <path d="M21 7a3.5 3.5 0 0 1 7 0v13h2.2a3.3 3.3 0 0 1 3.2 2.5l2.4 9.5A8 8 0 0 1 28 42h-6.5a8 8 0 0 1-6.6-3.5l-4.6-6.8a3.2 3.2 0 0 1 4.6-4.2l2.6 2V7Z" fill="#f5f4fb" stroke="#07070c" stroke-width="2.6" stroke-linejoin="round"/>
+    </svg>
+  </div>
 </div>
 <div id="toast"></div>
 
@@ -166,6 +203,7 @@
 
 <div id="modal"><div class="card" id="mCard"></div></div>
 
+<script src="/games/static/ui.js"></script>
 <script src="/games/static/sfx.js"></script>
 <script src="/games/static/arcade_fx.js"></script>
 <script src="/games/static/arrows/gen.js"></script>
@@ -175,22 +213,34 @@
       levels: "Уровни", album: "Альбом", play: "Играть · ур. {n}", again_all: "Пройти заново", collected: "Собрано картинок: {a} из {b}",
       easy: "EASY", hard: "HARD", super: "SUPER HARD", win: "Готово!", lose: "Сердца кончились", lose_sub: "Картинка ждёт — попробуй ещё раз.",
       next: "Дальше", retry: "Ещё раз", to_levels: "Уровни", to_album: "В альбом", hint_none: "Подсказки кончились", empty_album: "Пока пусто — пройди первый уровень.",
-      zoom_tip: "Щипок или колесо — зум, тащи — двигать поле", locked: "Сначала пройди предыдущий" },
+      zoom_tip: "Щипок или колесо — зум, тащи — двигать поле", locked: "Сначала пройди предыдущий",
+      tut_tap: "Тапни линию — она улетит по стрелке", tut_bump: "Линия упёрлась — сначала освободи путь",
+      keys_tip: "WASD / стрелки — камера · +/− — зум · 0 — вписать · H — подсказка · Esc — закрыть",
+      share: "Поделиться", share_text: "🎯 Стрелки — Lobby.gg\n{e} {name} · Уровень {lvl} · {stars}" },
     uk: { back: "‹ Ігри", logo: "СТРІЛКИ", pitch: "Тапни лінію — вона полетить за стрілкою. Вріжеться в іншу — мінус серце. Прибери всі лінії й збери картинку.",
       levels: "Рівні", album: "Альбом", play: "Грати · рів. {n}", again_all: "Пройти знову", collected: "Зібрано картинок: {a} з {b}",
       easy: "EASY", hard: "HARD", super: "SUPER HARD", win: "Готово!", lose: "Серця скінчилися", lose_sub: "Картинка чекає — спробуй ще раз.",
       next: "Далі", retry: "Ще раз", to_levels: "Рівні", to_album: "До альбому", hint_none: "Підказки скінчилися", empty_album: "Поки порожньо — пройди перший рівень.",
-      zoom_tip: "Щипок або коліщатко — зум, тягни — рухати поле", locked: "Спершу пройди попередній" },
+      zoom_tip: "Щипок або коліщатко — зум, тягни — рухати поле", locked: "Спершу пройди попередній",
+      tut_tap: "Тапни лінію — вона полетить за стрілкою", tut_bump: "Лінія вперлася — спершу звільни шлях",
+      keys_tip: "WASD / стрілки — камера · +/− — зум · 0 — вписати · H — підказка · Esc — закрити",
+      share: "Поділитися", share_text: "🎯 Стрілки — Lobby.gg\n{e} {name} · Рівень {lvl} · {stars}" },
     en: { back: "‹ Games", logo: "ARROWS", pitch: "Tap a line and it flies off along its arrow. Hit another line and you lose a heart. Clear them all to reveal the picture.",
       levels: "Levels", album: "Album", play: "Play · lv. {n}", again_all: "Play again", collected: "Pictures collected: {a} of {b}",
       easy: "EASY", hard: "HARD", super: "SUPER HARD", win: "Done!", lose: "Out of hearts", lose_sub: "The picture is waiting — try again.",
       next: "Next", retry: "Retry", to_levels: "Levels", to_album: "To album", hint_none: "No hints left", empty_album: "Empty for now — clear the first level.",
-      zoom_tip: "Pinch or wheel to zoom, drag to move", locked: "Clear the previous level first" },
+      zoom_tip: "Pinch or wheel to zoom, drag to move", locked: "Clear the previous level first",
+      tut_tap: "Tap a line — it flies off along its arrow", tut_bump: "Line is blocked — clear the way first",
+      keys_tip: "WASD / Arrows — move · +/− — zoom · 0 — fit · H — hint · Esc — close",
+      share: "Share", share_text: "🎯 Arrows — Lobby.gg\n{e} {name} · Level {lvl} · {stars}" },
     de: { back: "‹ Spiele", logo: "PFEILE", pitch: "Tippe eine Linie an — sie fliegt in Pfeilrichtung davon. Trifft sie eine andere, verlierst du ein Herz. Räum alle weg und deck das Bild auf.",
       levels: "Level", album: "Album", play: "Spielen · Lv. {n}", again_all: "Nochmal spielen", collected: "Gesammelte Bilder: {a} von {b}",
       easy: "EASY", hard: "HARD", super: "SUPER HARD", win: "Geschafft!", lose: "Keine Herzen mehr", lose_sub: "Das Bild wartet — versuch es nochmal.",
       next: "Weiter", retry: "Nochmal", to_levels: "Level", to_album: "Zum Album", hint_none: "Keine Tipps mehr", empty_album: "Noch leer — schaff das erste Level.",
-      zoom_tip: "Zwei Finger oder Mausrad zum Zoomen, ziehen zum Verschieben", locked: "Erst das vorige Level schaffen" },
+      zoom_tip: "Zwei Finger oder Mausrad zum Zoomen, ziehen zum Verschieben", locked: "Erst das vorige Level schaffen",
+      tut_tap: "Tippe eine Linie an — sie fliegt dem Pfeil nach", tut_bump: "Linie blockiert — mach erst den Weg frei",
+      keys_tip: "WASD / Pfeile — Kamera · +/− — Zoom · 0 — einpassen · H — Tipp · Esc — schließen",
+      share: "Teilen", share_text: "🎯 Pfeile — Lobby.gg\n{e} {name} · Level {lvl} · {stars}" },
   };
   window.ARROWS_UI = UI;
 </script>

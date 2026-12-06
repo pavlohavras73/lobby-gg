@@ -1,6 +1,6 @@
 /* Стрелки 2.0 — поле складывается в картинку из линий; тап по линии — она улетает по стрелке.
  * Уровни: static/arrows/levels.json (tools/arrows_bake.py), раскладка: ArrowsGen.generate (детерминирована по номеру).
- * Отладка: ?debug=1 → window.__arrows { G, free(), tapSnake(id), win() } — ничего не сохраняется.
+ * Отладка: ?debug=1 → window.__arrows { G, free(), blocked(), tapSnake(id), screenOf(id), open(n) } — ничего не сохраняется.
  */
 (function () {
   "use strict";
@@ -12,13 +12,19 @@
   const UI = UIALL[LANG];
   const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => (o[k] !== undefined ? o[k] : ""));
   const DEBUG = /[?&]debug=1/.test(location.search);
-  const RM = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const isRM = () => !!(
+    (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) ||
+    document.documentElement.classList.contains("rm")
+  );
+  const finePtr = !!(window.matchMedia && matchMedia("(pointer: fine)").matches);
+  const coarse = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+
   document.documentElement.lang = LANG;
   document.querySelectorAll("[data-i18n]").forEach((el) => { const v = UI[el.dataset.i18n]; if (v) el.textContent = v; });
   document.title = UI.logo.charAt(0) + UI.logo.slice(1).toLowerCase() + " — Lobby.gg";
 
   const $ = (id) => document.getElementById(id);
-  const cv = $("cv"), ctx = cv.getContext("2d");
+  const cv = $("cv"), ctx = cv.getContext("2d", { alpha: false });
   let W = 0, H = 0, dpr = 1;
   let DATA = null;
 
@@ -26,6 +32,7 @@
   const SAVE_KEY = "arrows2_v1";
   let save = { stars: {} };
   try { save = Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || "{}")); } catch (_) {}
+  if (!save.stars || typeof save.stars !== "object") save.stars = {};
   const persist = () => { if (DEBUG) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} };
   const isAuth = () => { try { return !!localStorage.getItem("jg_auth_user"); } catch (_) { return false; } };
   async function pullServer() {
@@ -52,7 +59,7 @@
   // ── звук и вибрация ───────────────────────────────────────
   const tone = (f, type, d, v, f2) => { try { if (window.sfx && sfx.playTone) sfx.playTone(f, type, d, v, f2); } catch (_) {} };
   const buzz = (p) => { try { if (window.ArcadeFX && ArcadeFX.vibrate) ArcadeFX.vibrate(p); } catch (_) {} };
-  let combo = 0, comboT = 0;
+  let combo = 0, comboUntil = 0;
 
   // ── уровень ───────────────────────────────────────────────
   const tierOf = (i) => (i < 15 ? "easy" : i < 40 ? "hard" : "super");
@@ -68,42 +75,120 @@
 
   let G = null; // текущая партия
   const MAX_HEARTS = 5;
+  const CACHE_PAD = 1;
+
+  function obstacleOf(g, s) {
+    const d = GEN.DIR[s.dir], h = s.tiles[0];
+    let x = h.x + d.dx, y = h.y + d.dy, k = 1;
+    while (x >= 0 && x < g.cols && y >= 0 && y < g.rows) {
+      const o = g.owner[y * g.cols + x];
+      if (o !== -1 && o !== s.id) return { id: o, k };
+      x += d.dx; y += d.dy; k++;
+    }
+    return null;
+  }
+  const obstacle = (s) => obstacleOf(G, s);
+
+  function pickTutSnake(g) {
+    const free = g.snakes.filter((s) => s.st === "idle" && !obstacleOf(g, s));
+    if (!free.length) return null;
+    const cx = g.cols / 2, cy = g.rows / 2;
+    free.sort((a, b) => {
+      const ta = a.tiles[0], tb = b.tiles[0];
+      return Math.hypot(ta.x + 0.5 - cx, ta.y + 0.5 - cy) - Math.hypot(tb.x + 0.5 - cx, tb.y + 0.5 - cy);
+    });
+    return free[0];
+  }
+
+  function syncTut() {
+    const el = $("tut");
+    if (!el) return;
+    if (!G || !G.tut || G.done || G.lost || G.tut.st !== "idle") {
+      el.classList.remove("on");
+      return;
+    }
+    const t = G.tut.tiles[0];
+    const sx = G.cam.x + (t.x + 0.5) * G.cam.s;
+    const sy = G.cam.y + (t.y + 0.5) * G.cam.s;
+    $("tutPtr").style.transform = `translate3d(${sx.toFixed(1)}px,${sy.toFixed(1)}px,0)`;
+    el.classList.add("on");
+  }
 
   function openLevel(i) {
     if (!DATA) return;
     i = Math.max(0, Math.min(DATA.levels.length - 1, i));
     const lv = DATA.levels[i];
     const L = layoutFor(i);
-    const snakes = L.snakes.map((s, id) => ({ id, dir: s.dir, tiles: s.tiles, zone: s.zone, st: "idle", t: 0, ph: 0, sp: 0, bump: null, flash: 0, appear: 0 }));
+    const rm = isRM();
+    const snakes = L.snakes.map((s, id) => ({
+      id, dir: s.dir, tiles: s.tiles, zone: s.zone,
+      st: "idle", t: 0, ph: 0, sp: 0, bump: null, flash: 0, appear: 1, inCache: false
+    }));
     const owner = new Int32Array(L.cols * L.rows).fill(-1);
     snakes.forEach((s) => s.tiles.forEach((t) => { owner[t.y * L.cols + t.x] = s.id; }));
-    // появление: линии вырастают от центра
-    const cx = L.cols / 2, cy = L.rows / 2, maxd = Math.hypot(cx, cy);
-    snakes.forEach((s) => { const h = s.tiles[0]; s.appear = RM ? 0 : -(Math.hypot(h.x - cx, h.y - cy) / maxd) * 0.45; });
-    G = { i, lv, cols: L.cols, rows: L.rows, snakes, owner, left: snakes.length, total: snakes.length, hearts: MAX_HEARTS, hints: 3,
-      hint: null, hintT: 0, particles: [], shake: 0, reveal: -1, done: false, lost: false, cam: { s: 1, x: 0, y: 0, vx: 0, vy: 0 } };
+    const cx = L.cols / 2, cy = L.rows / 2, maxd = Math.hypot(cx, cy) || 1;
+    if (!rm) {
+      snakes.forEach((s) => { const h = s.tiles[0]; s.appear = -(Math.hypot(h.x - cx, h.y - cy) / maxd) * 0.45; });
+    }
+    const staticCv = document.createElement("canvas");
+    const staticCtx = staticCv.getContext("2d", { alpha: false });
+    G = {
+      i, lv, cols: L.cols, rows: L.rows, snakes, owner,
+      left: snakes.length, total: snakes.length, hearts: MAX_HEARTS, hints: 3,
+      hint: null, hintT: 0, particles: [], shake: 0, reveal: -1, done: false, lost: false,
+      tut: null, staticCv, staticCtx, cachePpu: 0, cacheReady: false,
+      cam: { s: 1, x: 0, y: 0, vx: 0, vy: 0 }
+    };
     fitCamera(true);
+    if (rm) buildStaticCache();
+
+    if (i === 0 && !save.tut1 && !save.stars[0]) {
+      save.tut1 = 1;
+      persist();
+      G.tut = pickTutSnake(G);
+      $("tutCaption").textContent = UI.tut_tap;
+    }
+
     $("hLvl").textContent = "Lv. " + (i + 1);
     const tier = tierOf(i);
     $("hTier").textContent = UI[tier]; $("hTier").className = "tier " + tier;
     renderHearts(); $("hHints").textContent = G.hints; progress();
     hideModal(); setScreen(null);
-    if (i === 0 || G.cols > 26) toast(UI.zoom_tip, 3.2);
+    syncTut();
+
+    if (finePtr && !save.tutKeys) {
+      save.tutKeys = 1;
+      persist();
+      toast(UI.keys_tip, 4.2);
+    } else if ((i === 0 && !G.tut) || G.cols > 26) {
+      toast(UI.zoom_tip, 3.2);
+    }
+    requestDraw();
   }
 
   // ── камера ────────────────────────────────────────────────
-  function viewRect() { const st = 64, sb = G && G.done ? Math.min(300, H * 0.42) : 84; return { x: 8, y: st, w: W - 16, h: H - st - sb }; }
+  function viewRect() {
+    const st = 64;
+    const modalOpen = $("modal").classList.contains("on");
+    const sb = G && G.done && modalOpen ? Math.min(355, H * 0.46) : 84;
+    return { x: 8, y: st, w: W - 16, h: H - st - sb };
+  }
   function fitScale() { const r = viewRect(); return Math.min(r.w / G.cols, r.h / G.rows); }
   function fitCamera(hard) {
-    const r = viewRect(), s = fitScale() * 0.96;
+    const r = viewRect();
+    const rawS = fitScale() * 0.96;
+    const s = Math.max(4, Math.round(rawS * dpr)) / dpr;
     const c = G.cam;
     c.s = s; c.x = r.x + (r.w - G.cols * s) / 2; c.y = r.y + (r.h - G.rows * s) / 2; c.vx = c.vy = 0;
     if (hard) c.fit = s;
+    syncTut();
   }
   function zoomAt(px, py, k) {
     const c = G.cam, minS = fitScale() * 0.7, maxS = Math.max(fitScale() * 7, 64);
     const ns = Math.max(minS, Math.min(maxS, c.s * k));
     c.x = px - (px - c.x) * (ns / c.s); c.y = py - (py - c.y) * (ns / c.s); c.s = ns; clampCam();
+    syncTut();
+    scheduleCacheResCheck();
   }
   function clampCam() {
     const c = G.cam, r = viewRect(), bw = G.cols * c.s, bh = G.rows * c.s, m = 60;
@@ -112,22 +197,109 @@
   }
   const toWorld = (px, py) => [(px - G.cam.x) / G.cam.s, (py - G.cam.y) / G.cam.s];
 
-  // ── игра: тап, полёт, удар ────────────────────────────────
-  function obstacle(s) {
-    const d = GEN.DIR[s.dir], h = s.tiles[0];
-    let x = h.x + d.dx, y = h.y + d.dy, k = 1;
-    while (x >= 0 && x < G.cols && y >= 0 && y < G.rows) {
-      const o = G.owner[y * G.cols + x];
-      if (o !== -1 && o !== s.id) return { id: o, k };
-      x += d.dx; y += d.dy; k++;
-    }
-    return null;
+  // ── offscreen-кэш неподвижного поля ──────────────────────
+  const wantStatic = (s) => s.st === "idle" && s.appear >= 1 && !s.bump && s.flash <= 0 && s !== G.hint;
+  let cacheResTimer = 0;
+  function desiredCachePpu() {
+    const maxPpu = Math.floor(2304 / (Math.max(G.cols, G.rows) + CACHE_PAD * 2));
+    const cur = Math.round(G.cam.s * dpr);
+    return Math.max(8, Math.min(maxPpu, cur));
   }
+  function scheduleCacheResCheck() {
+    clearTimeout(cacheResTimer);
+    cacheResTimer = setTimeout(() => {
+      if (!G || !G.cacheReady) return;
+      const want = desiredCachePpu();
+      if (Math.abs(want - G.cachePpu) >= Math.max(2, G.cachePpu * 0.25)) { buildStaticCache(); requestDraw(); }
+    }, 160);
+  }
+  function buildStaticCache() {
+    if (!G) return;
+    const P = desiredCachePpu();
+    G.cachePpu = P;
+    const cw = (G.cols + CACHE_PAD * 2) * P;
+    const ch = (G.rows + CACHE_PAD * 2) * P;
+    G.staticCv.width = cw;
+    G.staticCv.height = ch;
+    const sctx = G.staticCtx;
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.fillStyle = "#07070c";
+    sctx.fillRect(0, 0, cw, ch);
+    sctx.lineCap = "round";
+    sctx.lineJoin = "round";
+
+    // подложка: точки клеток картинки
+    sctx.fillStyle = "rgba(255,255,255,.07)";
+    const ds = Math.max(1, P * 0.08);
+    const z = G.lv.z;
+    for (let y = 0; y < G.rows; y++) {
+      const row = z[y];
+      const py = (y + CACHE_PAD + 0.5) * P - ds * 0.5;
+      for (let x = 0; x < G.cols; x++) {
+        if (row[x] !== ".") sctx.fillRect((x + CACHE_PAD + 0.5) * P - ds * 0.5, py, ds, ds);
+      }
+    }
+
+    // неподвижные линии — пачками по цвету
+    const X = (wx) => (wx + CACHE_PAD) * P;
+    const Y = (wy) => (wy + CACHE_PAD) * P;
+    const lw = Math.max(1.4, P * 0.3);
+    const byZone = new Map();
+    for (let i = 0; i < G.snakes.length; i++) {
+      const s = G.snakes[i];
+      if (wantStatic(s)) {
+        s.inCache = true;
+        let arr = byZone.get(s.zone);
+        if (!arr) { arr = []; byZone.set(s.zone, arr); }
+        arr.push(s);
+      } else {
+        s.inCache = false;
+      }
+    }
+    for (const [zone, list] of byZone) {
+      const col = G.lv.pal[zone];
+      sctx.strokeStyle = col; sctx.fillStyle = col; sctx.lineWidth = lw;
+      sctx.beginPath();
+      for (let i = 0; i < list.length; i++) pathSnakeOn(sctx, list[i], X, Y, 0);
+      sctx.stroke();
+      sctx.beginPath();
+      for (let i = 0; i < list.length; i++) headPathOn(sctx, list[i], X, Y, 0);
+      sctx.fill();
+    }
+    G.cacheReady = true;
+  }
+  function drawOneStatic(s) {
+    const sctx = G.staticCtx, P = G.cachePpu;
+    const X = (wx) => (wx + CACHE_PAD) * P;
+    const Y = (wy) => (wy + CACHE_PAD) * P;
+    const col = G.lv.pal[s.zone];
+    sctx.lineCap = "round"; sctx.lineJoin = "round";
+    sctx.strokeStyle = col; sctx.fillStyle = col; sctx.lineWidth = Math.max(1.4, P * 0.3);
+    sctx.beginPath(); pathSnakeOn(sctx, s, X, Y, 0); sctx.stroke();
+    sctx.beginPath(); headPathOn(sctx, s, X, Y, 0); sctx.fill();
+    s.inCache = true;
+  }
+  function eraseOneStatic(s) {
+    const sctx = G.staticCtx, P = G.cachePpu;
+    const ds = Math.max(1, P * 0.08), z = G.lv.z;
+    for (let i = 0; i < s.tiles.length; i++) {
+      const t = s.tiles[i];
+      const px = (t.x + CACHE_PAD) * P, py = (t.y + CACHE_PAD) * P;
+      sctx.fillStyle = "#07070c";
+      sctx.fillRect(px, py, P, P);
+      if (z[t.y][t.x] !== ".") {
+        sctx.fillStyle = "rgba(255,255,255,.07)";
+        sctx.fillRect(px + P * 0.5 - ds * 0.5, py + P * 0.5 - ds * 0.5, ds, ds);
+      }
+    }
+    s.inCache = false;
+  }
+
+  // ── игра: тап, полёт, удар ────────────────────────────────
   function pickAt(px, py) {
     const [wx, wy] = toWorld(px, py);
     const cx = Math.floor(wx), cy = Math.floor(wy);
     if (cx >= 0 && cx < G.cols && cy >= 0 && cy < G.rows) { const o = G.owner[cy * G.cols + cx]; if (o !== -1) return G.snakes[o]; }
-    // допуск для толстого пальца: ближайшая клетка линии в радиусе ~20px
     const R = Math.max(0.65, 20 / G.cam.s), rr = Math.ceil(R);
     let best = null, bd = R;
     for (let y = cy - rr; y <= cy + rr; y++) for (let x = cx - rr; x <= cx + rr; x++) {
@@ -143,55 +315,110 @@
     const ob = obstacle(s);
     if (!ob) {
       s.st = "fly"; s.ph = 0; s.sp = 9;
+      if (G.cacheReady && s.inCache) eraseOneStatic(s);
       for (const t of s.tiles) G.owner[t.y * G.cols + t.x] = -1;
       G.left--;
       if (G.hint === s) G.hint = null;
-      combo = comboT > 0 ? Math.min(combo + 1, 14) : 0; comboT = 0.7;
+      if (G.tut) { G.tut = null; syncTut(); }
+      const now = performance.now();
+      combo = now < comboUntil ? Math.min(combo + 1, 14) : 0;
+      comboUntil = now + 700;
       tone(330 + combo * 45, "triangle", 0.08, 0.035, 760 + combo * 60);
       buzz(7);
       progress();
+      requestDraw();
       return true;
     }
     // удар: линия доезжает до препятствия и отскакивает
     s.bump = { t: 0, k: Math.max(0.25, ob.k - 0.62) };
-    G.snakes[ob.id].flash = 1;
+    const blocker = G.snakes[ob.id];
+    blocker.flash = 1;
+    if (G.cacheReady) {
+      if (s.inCache) eraseOneStatic(s);
+      if (blocker.inCache) eraseOneStatic(blocker);
+    }
     G.hearts--;
     breakHeart(G.hearts);
-    if (!RM) G.shake = 9;
+    if (!isRM()) G.shake = 9;
     tone(150, "sawtooth", 0.14, 0.05, 70); buzz([30, 25, 40]);
-    if (G.hearts <= 0) { G.lost = true; setTimeout(showLose, 650); }
+    if (!save.tutBump) {
+      save.tutBump = 1;
+      persist();
+      toast(UI.tut_bump, 3.2);
+    }
+    if (G.hearts <= 0) { G.lost = true; syncTut(); setTimeout(showLose, 650); }
+    requestDraw();
     return false;
   }
 
-  // ── обновление ────────────────────────────────────────────
-  function update(dt) {
-    if (comboT > 0) comboT -= dt;
-    if (toastT > 0) { toastT -= dt; if (toastT <= 0) $("toast").classList.remove("on"); }
-    if (!G) return;
+  // ── обновление и цикл по требованию ───────────────────────
+  function needsNextFrame() {
+    if (!G) return false;
     const c = G.cam;
-    if (!drag && (Math.abs(c.vx) > 1 || Math.abs(c.vy) > 1)) { c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= Math.pow(0.02, dt); c.vy *= Math.pow(0.02, dt); clampCam(); }
+    if (!drag && (Math.abs(c.vx) > 1 || Math.abs(c.vy) > 1)) return true;
+    if (G.shake > 0 || G.hint !== null || G.particles.length > 0) return true;
+    if (G.reveal >= 0 && (!G.cardShown || G.reveal <= G.revealDur)) return true;
+    for (let i = 0; i < G.snakes.length; i++) {
+      const s = G.snakes[i];
+      if (s.st === "gone") continue;
+      if (s.appear < 1 || s.st === "fly" || s.bump || s.flash > 0) return true;
+    }
+    return false;
+  }
+
+  function update(dt) {
+    if (!G) return;
+    const rm = isRM();
+    const c = G.cam;
+    if (!drag && (Math.abs(c.vx) > 1 || Math.abs(c.vy) > 1)) {
+      c.x += c.vx * dt; c.y += c.vy * dt;
+      c.vx *= Math.pow(0.02, dt); c.vy *= Math.pow(0.02, dt);
+      if (Math.abs(c.vx) <= 1) c.vx = 0;
+      if (Math.abs(c.vy) <= 1) c.vy = 0;
+      clampCam();
+      syncTut();
+    } else if (!drag) {
+      c.vx = c.vy = 0;
+    }
     G.shake = Math.max(0, G.shake - dt * 40);
     if (G.hintT > 0) { G.hintT -= dt; if (G.hintT <= 0) G.hint = null; }
-    let flying = 0;
-    for (const s of G.snakes) {
-      if (s.appear < 1) s.appear = Math.min(1, s.appear + dt * 2.6);
+    let flying = 0, anyGrowing = false;
+    for (let i = 0; i < G.snakes.length; i++) {
+      const s = G.snakes[i];
+      if (s.st === "gone") continue;
+      if (s.appear < 1) {
+        s.appear = Math.min(1, s.appear + dt * 2.6);
+        if (s.appear < 1) anyGrowing = true;
+      }
       if (s.flash > 0) s.flash = Math.max(0, s.flash - dt * 2.5);
       if (s.bump) { s.bump.t += dt; if (s.bump.t > 0.34) s.bump = null; }
       if (s.st === "fly") {
         flying++;
         s.sp = Math.min(80, s.sp + 95 * dt); s.ph += s.sp * dt;
-        if (!RM && Math.random() < 0.6) { const p = trackPos(s, s.ph + s.tiles.length - 1); G.particles.push({ x: p[0], y: p[1], vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2, life: 0.35, max: 0.35, col: color(s) }); }
+        if (!rm && Math.random() < 0.6) {
+          const p = trackPos(s, s.ph + s.tiles.length - 1);
+          G.particles.push({ x: p[0], y: p[1], vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2, life: 0.35, max: 0.35, col: color(s) });
+        }
         if (s.ph > s.tiles.length + G.cols + G.rows + 2) s.st = "gone";
       }
     }
-    for (const p of G.particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
-    G.particles = G.particles.filter((p) => p.life > 0);
+    if (!G.cacheReady && !anyGrowing && G.reveal < 0) buildStaticCache();
+
+    let wIdx = 0;
+    for (let i = 0; i < G.particles.length; i++) {
+      const p = G.particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life > 0) G.particles[wIdx++] = p;
+    }
+    G.particles.length = wIdx;
+
     if (G.left === 0 && !flying && !G.done) startReveal();
     if (G.reveal >= 0) {
       G.reveal += dt;
       if (G.reveal > G.revealDur && !G.cardShown) { G.cardShown = true; showWin(); }
     }
   }
+
   // позиция на треке: тело (хвост→голова) и дальше по направлению головы
   function trackPos(s, idx) {
     const n = s.tiles.length, d = GEN.DIR[s.dir];
@@ -207,93 +434,177 @@
   const color = (s) => G.lv.pal[s.zone] || "#fff";
 
   // ── отрисовка ─────────────────────────────────────────────
+  function fillMargins(rx, ry, rw, rh, cw, ch) {
+    ctx.fillStyle = "#07070c";
+    const x1 = Math.max(0, rx), y1 = Math.max(0, ry);
+    const x2 = Math.min(cw, rx + rw), y2 = Math.min(ch, ry + rh);
+    if (x2 <= x1 || y2 <= y1) { ctx.fillRect(0, 0, cw, ch); return; }
+    if (y1 > 0) ctx.fillRect(0, 0, cw, y1);
+    if (y2 < ch) ctx.fillRect(0, y2, cw, ch - y2);
+    if (x1 > 0) ctx.fillRect(0, y1, x1, y2 - y1);
+    if (x2 < cw) ctx.fillRect(x2, y1, cw - x2, y2 - y1);
+  }
+
   function draw() {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#07070c"; ctx.fillRect(0, 0, W, H);
-    if (!G) return;
+    const cw = cv.width, ch = cv.height;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (!G) {
+      ctx.fillStyle = "#07070c"; ctx.fillRect(0, 0, cw, ch);
+      return;
+    }
     const c = G.cam;
-    const ox = c.x + (G.shake ? (Math.random() - 0.5) * G.shake : 0), oy = c.y + (G.shake ? (Math.random() - 0.5) * G.shake : 0);
+    const ox = c.x + (G.shake ? (Math.random() - 0.5) * G.shake : 0);
+    const oy = c.y + (G.shake ? (Math.random() - 0.5) * G.shake : 0);
     const S = c.s;
     const X = (wx) => ox + wx * S, Y = (wy) => oy + wy * S;
-    // подложка: точки клеток картинки
-    ctx.fillStyle = "rgba(255,255,255,.07)";
-    const ds = Math.max(1, S * 0.08);
-    const z = G.lv.z;
-    for (let y = 0; y < G.rows; y++) { const row = z[y]; for (let x = 0; x < G.cols; x++) if (row[x] !== ".") ctx.fillRect(X(x + 0.5) - ds / 2, Y(y + 0.5) - ds / 2, ds, ds); }
-    // раскрытая картинка
-    if (G.reveal >= 0) drawReveal(X, Y, S);
     const lw = Math.max(1.4, S * 0.3);
-    ctx.lineCap = "round"; ctx.lineJoin = "round";
-    // неподвижные линии — пачками по цвету
-    const byZone = new Map();
-    for (const s of G.snakes) if (s.st === "idle" && !s.bump && s.flash <= 0 && s !== G.hint) { if (!byZone.has(s.zone)) byZone.set(s.zone, []); byZone.get(s.zone).push(s); }
-    for (const [zone, list] of byZone) {
-      const col = G.lv.pal[zone];
-      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw;
-      ctx.beginPath();
-      for (const s of list) pathSnake(s, X, Y, S, 0);
-      ctx.stroke();
-      ctx.beginPath();
-      for (const s of list) headPath(s, X, Y, S, 0);
-      ctx.fill();
+
+    if (G.reveal >= 0) {
+      ctx.fillStyle = "#07070c"; ctx.fillRect(0, 0, cw, ch);
+      ctx.scale(dpr, dpr);
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.fillStyle = "rgba(255,255,255,.07)";
+      const ds = Math.max(1, S * 0.08), z = G.lv.z;
+      for (let y = 0; y < G.rows; y++) {
+        const row = z[y];
+        for (let x = 0; x < G.cols; x++) if (row[x] !== ".") ctx.fillRect(X(x + 0.5) - ds / 2, Y(y + 0.5) - ds / 2, ds, ds);
+      }
+      drawReveal(X, Y, S);
+    } else if (G.cacheReady) {
+      for (let i = 0; i < G.snakes.length; i++) {
+        const s = G.snakes[i];
+        if (s.st === "gone") { if (s.inCache) eraseOneStatic(s); continue; }
+        const ws = wantStatic(s);
+        if (ws !== s.inCache) { if (ws) drawOneStatic(s); else eraseOneStatic(s); }
+      }
+      const P = G.cachePpu, sd = S * dpr;
+      const swMax = G.staticCv.width, shMax = G.staticCv.height;
+      if (Math.abs(sd - P) < 0.02) {
+        const dx = Math.round((ox - CACHE_PAD * S) * dpr), dy = Math.round((oy - CACHE_PAD * S) * dpr);
+        fillMargins(dx, dy, swMax, shMax, cw, ch);
+        ctx.drawImage(G.staticCv, dx, dy);
+      } else {
+        ctx.imageSmoothingQuality = "low";
+        const dx0 = (ox - CACHE_PAD * S) * dpr, dy0 = (oy - CACHE_PAD * S) * dpr;
+        const scale = sd / P;
+        const sx = Math.max(0, -dx0 / scale), sy = Math.max(0, -dy0 / scale);
+        const sx2 = Math.min(swMax, (cw - dx0) / scale), sy2 = Math.min(shMax, (ch - dy0) / scale);
+        const sw = sx2 - sx, sh = sy2 - sy;
+        if (sw > 0 && sh > 0) {
+          const rdx = dx0 + sx * scale, rdy = dy0 + sy * scale, rdw = sw * scale, rdh = sh * scale;
+          fillMargins(Math.ceil(rdx), Math.ceil(rdy), Math.floor(rdw), Math.floor(rdh), cw, ch);
+          ctx.drawImage(G.staticCv, sx, sy, sw, sh, rdx, rdy, rdw, rdh);
+        } else {
+          ctx.fillStyle = "#07070c"; ctx.fillRect(0, 0, cw, ch);
+        }
+      }
+      ctx.scale(dpr, dpr);
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+    } else {
+      ctx.fillStyle = "#07070c"; ctx.fillRect(0, 0, cw, ch);
+      ctx.scale(dpr, dpr);
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.fillStyle = "rgba(255,255,255,.07)";
+      const ds = Math.max(1, S * 0.08), z = G.lv.z;
+      for (let y = 0; y < G.rows; y++) {
+        const row = z[y];
+        for (let x = 0; x < G.cols; x++) if (row[x] !== ".") ctx.fillRect(X(x + 0.5) - ds / 2, Y(y + 0.5) - ds / 2, ds, ds);
+      }
+      const byZone = new Map();
+      for (const s of G.snakes) {
+        if (s.st === "idle" && !s.bump && s.flash <= 0 && s !== G.hint) {
+          if (!byZone.has(s.zone)) byZone.set(s.zone, []);
+          byZone.get(s.zone).push(s);
+        }
+      }
+      for (const [zone, list] of byZone) {
+        const col = G.lv.pal[zone];
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw;
+        ctx.beginPath();
+        for (const s of list) pathSnakeOn(ctx, s, X, Y, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        for (const s of list) headPathOn(ctx, s, X, Y, 0);
+        ctx.fill();
+      }
     }
-    // особые: подсказка, вспышка, удар, полёт
-    for (const s of G.snakes) {
+
+    // особые (движущиеся / подсвеченные): подсказка, вспышка, удар, полёт
+    for (let i = 0; i < G.snakes.length; i++) {
+      const s = G.snakes[i];
       if (s.st === "gone") continue;
-      const special = s.st === "fly" || s.bump || s.flash > 0 || s === G.hint;
-      if (!special) continue;
+      if (G.cacheReady ? s.inCache : (s.st === "idle" && !s.bump && s.flash <= 0 && s !== G.hint)) continue;
       const col = color(s);
-      ctx.save();
-      if (s === G.hint) { ctx.shadowColor = col; ctx.shadowBlur = 18 + Math.sin(performance.now() / 120) * 8; }
-      if (s.st === "fly") { ctx.shadowColor = col; ctx.shadowBlur = 14; }
-      ctx.strokeStyle = s.flash > 0 ? mix(col, "#ffffff", s.flash) : col; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = lw * (s === G.hint ? 1.25 : 1);
       let off = 0;
       if (s.bump) { const t = s.bump.t / 0.34; off = (t < 0.45 ? easeOut(t / 0.45) : 1 - easeIn((t - 0.45) / 0.55)) * s.bump.k; }
       if (s.st === "fly") off = s.ph;
-      ctx.beginPath(); pathSnake(s, X, Y, S, off); ctx.stroke();
-      ctx.beginPath(); headPath(s, X, Y, S, off); ctx.fill();
-      ctx.restore();
+
+      // Неоновый ореол без тяжёлого CPU shadowBlur
+      if (s === G.hint || s.st === "fly") {
+        ctx.globalAlpha = s === G.hint ? 0.28 + Math.sin(performance.now() / 120) * 0.1 : 0.24;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw * (s === G.hint ? 2.6 : 2.15);
+        ctx.beginPath(); pathSnakeOn(ctx, s, X, Y, off); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      const coreCol = s.flash > 0 ? mix(col, "#ffffff", s.flash) : col;
+      ctx.strokeStyle = coreCol; ctx.fillStyle = coreCol;
+      ctx.lineWidth = lw * (s === G.hint ? 1.25 : 1);
+      ctx.beginPath(); pathSnakeOn(ctx, s, X, Y, off); ctx.stroke();
+      ctx.beginPath(); headPathOn(ctx, s, X, Y, off); ctx.fill();
     }
+
     // искры
-    for (const p of G.particles) { ctx.globalAlpha = p.life / p.max; ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), Math.max(1, S * 0.09), 0, Math.PI * 2); ctx.fill(); }
+    const pr = Math.max(1, S * 0.09);
+    for (let i = 0; i < G.particles.length; i++) {
+      const p = G.particles[i];
+      ctx.globalAlpha = p.life / p.max;
+      ctx.fillStyle = p.col;
+      ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), pr, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.globalAlpha = 1;
   }
-  function pathSnake(s, X, Y, S, off) {
+
+  function pathSnakeOn(c2d, s, X, Y, off) {
     const n = s.tiles.length;
     const grow = s.appear < 1 ? Math.max(0, s.appear) : 1;
     if (grow <= 0) return;
     if (off === 0 && grow >= 1) {
-      // быстрый путь: прямо по клеткам
       const t0 = s.tiles[n - 1];
-      ctx.moveTo(X(t0.x + 0.5), Y(t0.y + 0.5));
-      for (let k = n - 2; k >= 0; k--) { const t = s.tiles[k]; ctx.lineTo(X(t.x + 0.5), Y(t.y + 0.5)); }
-      if (n === 1) { const d = GEN.DIR[s.dir]; ctx.lineTo(X(t0.x + 0.5 - d.dx * 0.18), Y(t0.y + 0.5 - d.dy * 0.18)); }
+      c2d.moveTo(X(t0.x + 0.5), Y(t0.y + 0.5));
+      for (let k = n - 2; k >= 0; k--) { const t = s.tiles[k]; c2d.lineTo(X(t.x + 0.5), Y(t.y + 0.5)); }
+      if (n === 1) { const d = GEN.DIR[s.dir]; c2d.lineTo(X(t0.x + 0.5 - d.dx * 0.18), Y(t0.y + 0.5 - d.dy * 0.18)); }
       return;
     }
     const start = off + (n - 1) * (1 - grow), end = off + n - 1;
-    const steps = [];
-    steps.push(start);
-    for (let k = Math.ceil(start); k < end; k++) if (k > start) steps.push(k);
-    steps.push(end);
     let first = true;
-    for (const k of steps) { const p = trackPos(s, k); if (first) { ctx.moveTo(X(p[0]), Y(p[1])); first = false; } else ctx.lineTo(X(p[0]), Y(p[1])); }
-    if (n === 1) { const p = trackPos(s, end), d = GEN.DIR[s.dir]; ctx.lineTo(X(p[0] - d.dx * 0.18), Y(p[1] - d.dy * 0.18)); }
+    const stepPoint = (k) => {
+      const p = trackPos(s, k);
+      if (first) { c2d.moveTo(X(p[0]), Y(p[1])); first = false; }
+      else c2d.lineTo(X(p[0]), Y(p[1]));
+    };
+    stepPoint(start);
+    for (let k = Math.ceil(start); k < end; k++) if (k > start) stepPoint(k);
+    stepPoint(end);
+    if (n === 1) { const p = trackPos(s, end), d = GEN.DIR[s.dir]; c2d.lineTo(X(p[0] - d.dx * 0.18), Y(p[1] - d.dy * 0.18)); }
   }
-  function headPath(s, X, Y, S, off) {
+
+  function headPathOn(c2d, s, X, Y, off) {
     const grow = s.appear < 1 ? Math.max(0, s.appear) : 1;
     if (grow <= 0) return;
     const p = trackPos(s, off + s.tiles.length - 1), d = GEN.DIR[s.dir];
     const px = -d.dy, py = d.dx, L = 0.42, B = 0.05, Wd = 0.34 * grow;
     const tx = p[0] + d.dx * L, ty = p[1] + d.dy * L, bx = p[0] - d.dx * B, by = p[1] - d.dy * B;
-    ctx.moveTo(X(tx), Y(ty)); ctx.lineTo(X(bx + px * Wd), Y(by + py * Wd)); ctx.lineTo(X(bx - px * Wd), Y(by - py * Wd)); ctx.closePath();
+    c2d.moveTo(X(tx), Y(ty)); c2d.lineTo(X(bx + px * Wd), Y(by + py * Wd)); c2d.lineTo(X(bx - px * Wd), Y(by - py * Wd)); c2d.closePath();
   }
+
   function drawReveal(X, Y, S) {
     const z = G.lv.z, pal = G.lv.pal, cx = G.cols / 2, cy = G.rows / 2, maxd = Math.hypot(cx, cy) || 1;
-    const span = G.revealDur * 0.62;
+    const span = G.revealDur * 0.62, rm = isRM();
     for (let y = 0; y < G.rows; y++) for (let x = 0; x < G.cols; x++) {
       const ch = z[y][x]; if (ch === ".") continue;
       const delay = (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / maxd) * span;
-      let t = RM ? 1 : Math.min(1, Math.max(0, (G.reveal - delay) / 0.32));
+      const t = rm ? 1 : Math.min(1, Math.max(0, (G.reveal - delay) / 0.32));
       if (t <= 0) continue;
       const k = backOut(t) * 0.92;
       ctx.fillStyle = pal[+ch];
@@ -311,25 +622,45 @@
   // ── победа / поражение ────────────────────────────────────
   function starsFor(h) { return h >= 5 ? 3 : h >= 3 ? 2 : 1; }
   function startReveal() {
-    G.done = true; G.reveal = 0; G.revealDur = RM ? 0.3 : 1.5;
+    const rm = isRM();
+    G.done = true; G.tut = null; syncTut();
+    G.reveal = 0; G.revealDur = rm ? 0.3 : 1.5;
     fitCamera();
     try { if (window.sfx && sfx.win) sfx.win(); } catch (_) {}
     buzz([12, 30, 12, 30, 40]);
     const st = starsFor(G.hearts);
     if ((save.stars[G.i] || 0) < st) { save.stars[G.i] = st; persist(); pushServer(G.i, st); }
     G.starsWon = st;
-    if (!RM) for (let i = 0; i < 70; i++) { const a = Math.random() * 6.28, v = 4 + Math.random() * 12; G.particles.push({ x: G.cols / 2, y: G.rows / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.2, max: 1.2, col: G.lv.pal[i % G.lv.pal.length] }); }
+    if (!rm) {
+      for (let i = 0; i < 70; i++) {
+        const a = Math.random() * 6.28, v = 4 + Math.random() * 12;
+        G.particles.push({ x: G.cols / 2, y: G.rows / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.2, max: 1.2, col: G.lv.pal[i % G.lv.pal.length] });
+      }
+    }
+    requestDraw();
   }
   function showWin() {
     const last = G.i >= DATA.levels.length - 1;
     const st = G.starsWon;
-    $("mCard").innerHTML = `<h3>${esc(UI.win)}</h3><div class="pname">${esc(G.lv.e)} ${esc(G.lv.n[LANG] || G.lv.n.ru)}</div>
+    const picName = G.lv.n[LANG] || G.lv.n.ru;
+    $("mCard").innerHTML = `<h3>${esc(UI.win)}</h3><div class="pname">${esc(G.lv.e)} ${esc(picName)}</div>
       <div class="stars">${[0, 1, 2].map((k) => `<span class="${k < st ? "on" : ""}" style="animation-delay:${0.12 + k * 0.16}s">⭐</span>`).join("")}</div>
       <div class="btns">${last ? "" : `<button class="cta" id="mNext" type="button">${esc(UI.next)}</button>`}
+      <button class="sub share" id="mShare" type="button">🔗 ${esc(UI.share)}</button>
       <div class="pair"><button class="sub" id="mRetry" type="button">${esc(UI.retry)}</button>
       <button class="sub" id="mAlbum" type="button">${esc(UI.to_album)}</button></div></div>`;
     showModal(true);
+    if (G) { fitCamera(); requestDraw(); }
     if (!last) $("mNext").onclick = () => openLevel(G.i + 1);
+    $("mShare").onclick = () => {
+      const text = fmt(UI.share_text, { e: G.lv.e, name: picName, lvl: G.i + 1, stars: "⭐".repeat(st) });
+      const url = location.origin + "/games/arrows";
+      if (window.LobbyUI && LobbyUI.shareResult) {
+        LobbyUI.shareResult({ title: document.title, text, url });
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text + "\n" + url).catch(() => {});
+      }
+    };
     $("mRetry").onclick = () => openLevel(G.i);
     $("mAlbum").onclick = openAlbum;
     focusBtn(last ? $("mRetry") : $("mNext"));
@@ -344,8 +675,12 @@
     focusBtn($("mRetry"));
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const coarse = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
-  function showModal(win) { $("modal").classList.toggle("win", !!win); $("modal").classList.add("on"); }
+  function showModal(win) {
+    $("toast").classList.remove("on");
+    clearTimeout(toastTimer);
+    $("modal").classList.toggle("win", !!win);
+    $("modal").classList.add("on");
+  }
   function hideModal() { $("modal").classList.remove("on", "win"); }
   const focusBtn = (el) => { if (el && !coarse) el.focus({ preventScroll: true }); };
 
@@ -358,20 +693,25 @@
     if (el) { el.classList.add("breaking"); setTimeout(() => el.classList.add("lost"), 500); }
   }
   function progress() { $("progFill").style.width = ((1 - G.left / G.total) * 100).toFixed(1) + "%"; }
-  let toastT = 0;
-  function toast(text, sec) { const t = $("toast"); t.textContent = text; t.classList.add("on"); toastT = sec || 2; }
+  let toastTimer = 0;
+  function toast(text, sec) {
+    const t = $("toast");
+    t.textContent = text;
+    t.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("on"), (sec || 2) * 1000);
+  }
   function useHint() {
     if (!G || G.done || G.lost) return;
     if (G.hints <= 0) { toast(UI.hint_none); return; }
     const free = G.snakes.filter((s) => s.st === "idle" && !obstacle(s));
     if (!free.length) return;
-    // самая длинная свободная — она больше всего освобождает
     free.sort((a, b) => b.tiles.length - a.tiles.length);
     G.hint = free[0]; G.hintT = 2.6; G.hints--; $("hHints").textContent = G.hints;
-    // подвезти камеру к подсказке, если она за кадром
     const h = G.hint.tiles[0], c = G.cam, sx = c.x + (h.x + 0.5) * c.s, sy = c.y + (h.y + 0.5) * c.s, r = viewRect();
-    if (sx < r.x || sx > r.x + r.w || sy < r.y || sy > r.y + r.h) { c.x += r.x + r.w / 2 - sx; c.y += r.y + r.h / 2 - sy; clampCam(); }
+    if (sx < r.x || sx > r.x + r.w || sy < r.y || sy > r.y + r.h) { c.x += r.x + r.w / 2 - sx; c.y += r.y + r.h / 2 - sy; clampCam(); syncTut(); }
     tone(660, "sine", 0.1, 0.03, 990);
+    requestDraw();
   }
 
   // ── экраны ────────────────────────────────────────────────
@@ -399,7 +739,7 @@
     drawPic($("nextPrev"), DATA.levels[i], !!save.stars[i]);
     $("homeCount").textContent = fmt(UI.collected, { a: Object.keys(save.stars).length, b: DATA.levels.length });
   }
-  function openHome() { G = null; hideModal(); setScreen("home"); renderHome(); }
+  function openHome() { G = null; syncTut(); hideModal(); setScreen("home"); renderHome(); requestDraw(); }
   function openLevels() {
     hideModal();
     const grid = $("lvGrid"); grid.textContent = "";
@@ -415,7 +755,7 @@
       b.onclick = () => (open ? openLevel(i) : toast(UI.locked));
       grid.appendChild(b);
     });
-    G = null; setScreen("levels");
+    G = null; syncTut(); setScreen("levels"); requestDraw();
     const curEl = grid.children[cur]; if (curEl) curEl.scrollIntoView({ block: "center" });
   }
   function openAlbum() {
@@ -430,7 +770,7 @@
       d.insertAdjacentHTML("beforeend", `<b>${esc(lv.e)} ${esc(lv.n[LANG] || lv.n.ru)} · ${"★".repeat(save.stars[i])}</b>`);
       grid.appendChild(d);
     }
-    G = null; setScreen("album");
+    G = null; syncTut(); setScreen("album"); requestDraw();
   }
 
   // ── ввод: тап, перетаскивание с инерцией, щипок, колесо ───
@@ -438,7 +778,7 @@
   let drag = null, pinch = null, lastEmptyTap = 0;
   cv.addEventListener("pointerdown", (e) => {
     if (!G) return;
-    cv.setPointerCapture(e.pointerId);
+    try { cv.setPointerCapture(e.pointerId); } catch (_) {}
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ptrs.size === 1) { drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, t: performance.now(), vx: 0, vy: 0 }; G.cam.vx = G.cam.vy = 0; }
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; if (drag) drag.moved = true; }
@@ -450,8 +790,9 @@
       const [a, b] = [...ptrs.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       zoomAt(mx, my, d / pinch.d);
-      G.cam.x += mx - pinch.mx; G.cam.y += my - pinch.my; clampCam();
+      G.cam.x += mx - pinch.mx; G.cam.y += my - pinch.my; clampCam(); syncTut();
       pinch = { d, mx, my };
+      requestDraw();
       return;
     }
     if (drag) {
@@ -459,8 +800,9 @@
       if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 9) drag.moved = true;
       if (drag.moved) {
         const now = performance.now(), dt = Math.max(1, now - drag.t) / 1000;
-        G.cam.x += dx; G.cam.y += dy; clampCam();
+        G.cam.x += dx; G.cam.y += dy; clampCam(); syncTut();
         drag.vx = dx / dt; drag.vy = dy / dt; drag.t = now;
+        requestDraw();
       }
       drag.x = e.clientX; drag.y = e.clientY;
     }
@@ -471,30 +813,82 @@
     if (ptrs.size < 2) pinch = null;
     if (ptrs.size === 0 && drag && G) {
       if (!drag.moved) onTap(e.clientX, e.clientY);
-      else if (!RM) { G.cam.vx = drag.vx * 0.9; G.cam.vy = drag.vy * 0.9; }
+      else if (!isRM()) { G.cam.vx = drag.vx * 0.9; G.cam.vy = drag.vy * 0.9; requestDraw(); }
       drag = null;
     }
   }
   cv.addEventListener("pointerup", endPtr); cv.addEventListener("pointercancel", endPtr);
-  cv.addEventListener("wheel", (e) => { if (!G) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0016)); }, { passive: false });
+  cv.addEventListener("wheel", (e) => {
+    if (!G) return;
+    e.preventDefault();
+    zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0016));
+    requestDraw();
+  }, { passive: false });
   function onTap(px, py) {
     if (G.done || G.lost) return;
     const s = pickAt(px, py);
     if (s) { tapSnake(s); return; }
-    // двойной тап по пустому месту — приблизить / вернуть
     const now = performance.now();
-    if (now - lastEmptyTap < 320) { if (G.cam.s > fitScale() * 1.3) fitCamera(); else zoomAt(px, py, 2.4); lastEmptyTap = 0; }
-    else lastEmptyTap = now;
+    if (now - lastEmptyTap < 320) {
+      if (G.cam.s > fitScale() * 1.3) fitCamera(); else zoomAt(px, py, 2.4);
+      requestDraw();
+      lastEmptyTap = 0;
+    } else lastEmptyTap = now;
   }
+
+  // ── клавиатура на ПК ──────────────────────────────────────
   window.addEventListener("keydown", (e) => {
-    if (!G) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    const rmModal = document.getElementById("rulesModal");
+    const afxModal = document.getElementById("arcadeGameOverModal");
+    if ((rmModal && rmModal.classList.contains("open")) || (afxModal && afxModal.classList.contains("open"))) return;
+
     const k = e.key.toLowerCase();
-    if (k === "h") useHint();
-    else if (k === "r") openLevel(G.i);
-    else if (k === "f" || k === "0") fitCamera();
-    else if (k === "+" || k === "=") zoomAt(W / 2, H / 2, 1.25);
-    else if (k === "-") zoomAt(W / 2, H / 2, 0.8);
-    else if (k === "escape") openLevels();
+    const code = e.code || "";
+
+    if (k === "escape") {
+      if ($("modal").classList.contains("on")) {
+        e.preventDefault();
+        hideModal();
+        if (G) { fitCamera(); requestDraw(); }
+        return;
+      }
+      if ($("levels").classList.contains("on") || $("album").classList.contains("on")) {
+        e.preventDefault();
+        openHome();
+        return;
+      }
+      if (G) {
+        e.preventDefault();
+        openLevels();
+      }
+      return;
+    }
+
+    if (!G || $("modal").classList.contains("on")) return;
+    const pan = Math.max(48, Math.round(Math.min(W, H) * 0.12));
+
+    if (e.key === "ArrowLeft" || k === "a" || code === "KeyA") {
+      e.preventDefault(); G.cam.vx = G.cam.vy = 0; G.cam.x += pan; clampCam(); syncTut(); requestDraw();
+    } else if (e.key === "ArrowRight" || k === "d" || code === "KeyD") {
+      e.preventDefault(); G.cam.vx = G.cam.vy = 0; G.cam.x -= pan; clampCam(); syncTut(); requestDraw();
+    } else if (e.key === "ArrowUp" || k === "w" || code === "KeyW") {
+      e.preventDefault(); G.cam.vx = G.cam.vy = 0; G.cam.y += pan; clampCam(); syncTut(); requestDraw();
+    } else if (e.key === "ArrowDown" || k === "s" || code === "KeyS") {
+      e.preventDefault(); G.cam.vx = G.cam.vy = 0; G.cam.y -= pan; clampCam(); syncTut(); requestDraw();
+    } else if (k === "+" || k === "=" || code === "NumpadAdd") {
+      e.preventDefault(); zoomAt(W / 2, H / 2, 1.25); requestDraw();
+    } else if (k === "-" || k === "_" || code === "NumpadSubtract") {
+      e.preventDefault(); zoomAt(W / 2, H / 2, 0.8); requestDraw();
+    } else if (k === "0" || code === "Numpad0" || k === "f") {
+      e.preventDefault(); fitCamera(); requestDraw();
+    } else if (k === "h" || code === "KeyH") {
+      e.preventDefault(); useHint();
+    } else if (k === "r" || code === "KeyR") {
+      e.preventDefault(); openLevel(G.i);
+    }
   });
 
   document.querySelectorAll("#langbar button").forEach((b) => {
@@ -509,19 +903,46 @@
   $("bLevels").onclick = openLevels;
   $("bRestart").onclick = () => G && openLevel(G.i);
   $("bHint").onclick = useHint;
-  $("bFit").onclick = () => G && fitCamera();
+  $("bFit").onclick = () => { if (G) { fitCamera(); requestDraw(); } };
 
-  // ── размер и цикл ─────────────────────────────────────────
+  // ── размер и цикл по требованию ───────────────────────────
+  let rafId = 0, dirty = true, lastTs = 0;
+  function requestDraw() {
+    dirty = true;
+    if (!rafId) {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(frame);
+    }
+  }
+  function frame(now) {
+    rafId = 0;
+    const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+    lastTs = now;
+    const activeBefore = needsNextFrame();
+    if (activeBefore) update(dt);
+    const activeAfter = needsNextFrame();
+    if (dirty || activeBefore || activeAfter) {
+      dirty = false;
+      draw();
+    }
+    if (activeAfter || dirty) {
+      rafId = requestAnimationFrame(frame);
+    }
+  }
+
   function resize() {
-    dpr = Math.min(2.5, window.devicePixelRatio || 1);
     W = window.innerWidth; H = window.innerHeight;
+    const maxDpr = Math.sqrt(1500000 / Math.max(1, W * H));
+    dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1, maxDpr));
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    if (G) fitCamera();
+    if (G) {
+      fitCamera();
+      if (G.cacheReady) buildStaticCache();
+    }
+    requestDraw();
   }
   window.addEventListener("resize", resize);
   resize();
-  let last = performance.now();
-  (function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(frame); })(last);
 
   // совместимость с общими тестами сайта (browser_click_all вызывает эти имена)
   window.startGame = () => DATA && openLevel(firstOpen());
