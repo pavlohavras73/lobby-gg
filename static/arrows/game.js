@@ -318,6 +318,15 @@
       if (G.cacheReady && s.inCache) eraseOneStatic(s);
       for (const t of s.tiles) G.owner[t.y * G.cols + t.x] = -1;
       G.left--;
+      if (G.left === 0) {
+        // страховка: если цикл кадров почему-то уснул (фоновая вкладка, особенности Safari), победа всё равно наступит
+        const g = G;
+        setTimeout(() => {
+          if (G !== g || g.done || g.lost) return;
+          g.snakes.forEach((t) => { if (t.st === "fly") t.st = "gone"; });
+          startReveal(); requestDraw();
+        }, 6000);
+      }
       if (G.hint === s) G.hint = null;
       if (G.tut) { G.tut = null; syncTut(); }
       const now = performance.now();

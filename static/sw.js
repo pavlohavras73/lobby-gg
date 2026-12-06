@@ -4,7 +4,7 @@
  * - страницы — всегда из сети; без сети — офлайн-заглушка;
  * - API, WebSocket, вход/выход — не трогаем вообще.
  */
-const CACHE = "lobby-static-v33";  // v33: arrows — win now starts with reduced motion (loop used to stop before the win check)
+const CACHE = "lobby-static-v34";  // v34: arrows — win fallback timer after the last line
 const OFFLINE = "/games/static/offline.html";
 
 const PRECACHE = [
