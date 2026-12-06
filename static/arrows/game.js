@@ -67,10 +67,10 @@
   function layoutFor(i) {
     const lv = DATA.levels[i];
     for (let k = 0; k < 6; k++) {
-      const L = GEN.generate(zonesOf(lv), { seed: 1000 + i * 7919 + k * 31, minLen: 3, maxLen: 7 + Math.floor(i / 5) });
+      const L = GEN.generate(zonesOf(lv), { seed: 1000 + i * 7919 + k * 31, minLen: 8, maxLen: 18 + i, minKeep: 3 });
       if (L.ok) return L;
     }
-    return GEN.generate(zonesOf(lv), { seed: 7, minLen: 2, maxLen: 6 });
+    return GEN.generate(zonesOf(lv), { seed: 7, minLen: 4, maxLen: 12, minKeep: 2 });
   }
 
   let G = null; // текущая партия

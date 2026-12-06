@@ -4,7 +4,7 @@
  * - страницы — всегда из сети; без сети — офлайн-заглушка;
  * - API, WebSocket, вход/выход — не трогаем вообще.
  */
-const CACHE = "lobby-static-v31";  // v31: stage 21 arrows tutorial, offscreen canvas & on-demand render, PC keys, share & offline cache
+const CACHE = "lobby-static-v32";  // v32: arrows — big tangled pictures (24→96 cells), long winding lines, no single-cell arrows
 const OFFLINE = "/games/static/offline.html";
 
 const PRECACHE = [

@@ -49,76 +49,115 @@
     return alive.size === 0;
   }
 
+  /* Обратная сборка: каждая новая линия получает голову с чистым лучом до края среди ещё не снятых клеток,
+   * значит в игре линии снимаются в порядке создания. Тело — извилистая длинная змейка внутри своей зоны цвета:
+   * идёт прямо 1–4 клетки, потом поворачивает, и в первую очередь забирает клетки, которые иначе останутся одиночками.
+   * Короткие обрывки (< minKeep) цепляются к хвосту более ранней линии (это безопасно для решаемости) или убираются с поля.
+   */
   function generate(zones, opts) {
     const rows = zones.length, cols = zones[0].length;
     const rng = mulberry32(opts.seed >>> 0 || 1);
-    const minLen = opts.minLen || 3, maxLen = opts.maxLen || 12;
+    const minLen = opts.minLen || 3, maxLen = opts.maxLen || 12, minKeep = opts.minKeep || 3;
     const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const zoneAt = (x, y) => (x >= 0 && x < cols && y >= 0 && y < rows ? zones[y][x] : -1);
     const present = new Uint8Array(cols * rows);
     let left = 0;
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (zones[y][x] >= 0) { present[y * cols + x] = 1; left++; }
     const has = (x, y) => x >= 0 && x < cols && y >= 0 && y < rows && present[y * cols + x] === 1;
-    // счётчики занятых клеток по строкам/столбцам ускоряют проверку «путь до края чист»
-    const clear = (hx, hy, dx, dy) => {
-      let x = hx + dx, y = hy + dy;
-      while (x >= 0 && x < cols && y >= 0 && y < rows) { if (present[y * cols + x]) return false; x += dx; y += dy; }
-      return true;
+    const same = (x, y, z) => has(x, y) && zones[y][x] === z;
+    const freeDeg = (x, y, z) => (same(x + 1, y, z) ? 1 : 0) + (same(x - 1, y, z) ? 1 : 0) + (same(x, y + 1, z) ? 1 : 0) + (same(x, y - 1, z) ? 1 : 0);
+    const take = (x, y) => { present[y * cols + x] = 0; left--; };
+    // кандидаты на голову: крайняя оставшаяся клетка столбца/строки смотрит наружу — это ровно «луч до края чист»
+    const candidates = () => {
+      const out = [];
+      for (let x = 0; x < cols; x++) {
+        for (let y = 0; y < rows; y++) if (present[y * cols + x]) { out.push([x, y, DIR.up]); break; }
+        for (let y = rows - 1; y >= 0; y--) if (present[y * cols + x]) { out.push([x, y, DIR.down]); break; }
+      }
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) if (present[y * cols + x]) { out.push([x, y, DIR.left]); break; }
+        for (let x = cols - 1; x >= 0; x--) if (present[y * cols + x]) { out.push([x, y, DIR.right]); break; }
+      }
+      return out;
     };
     const snakes = [];
-    let guard = cols * rows * 3;
+    let guard = cols * rows * 2;
     while (left > 0 && guard-- > 0) {
-      // кандидаты на «снимаемую следующей» линию: клетки с чистым путём к краю. Ищем с краёв внутрь — быстрее.
-      const cands = [];
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        if (!present[y * cols + x]) continue;
-        for (const d of DIRS) if (clear(x, y, d.dx, d.dy)) { cands.push([x, y, d]); }
-      }
+      const cands = shuffle(candidates());
       if (!cands.length) break;
-      shuffle(cands);
-      // предпочитаем голову, за которой есть клетка своей зоны — тогда линия длинная и ровная
-      let pick = cands.find(([x, y, d]) => has(x - d.dx, y - d.dy) && zoneAt(x - d.dx, y - d.dy) === zoneAt(x, y)) || cands[0];
-      const [hx, hy, d] = pick;
-      const z = zoneAt(hx, hy);
-      const tiles = [{ x: hx, y: hy }];
-      present[hy * cols + hx] = 0; left--;
       const target = minLen + Math.floor(rng() * (maxLen - minLen + 1));
-      let cx = hx - d.dx, cy = hy - d.dy, pdx = -d.dx, pdy = -d.dy;
-      if (has(cx, cy) && zoneAt(cx, cy) === z && target > 1) {
-        tiles.push({ x: cx, y: cy }); present[cy * cols + cx] = 0; left--;
-        while (tiles.length < target) {
-          let ord = [{ dx: pdx, dy: pdy }];
-          if (pdx !== 0) ord.push({ dx: 0, dy: 1 }, { dx: 0, dy: -1 }); else ord.push({ dx: 1, dy: 0 }, { dx: -1, dy: 0 });
-          if (rng() < 0.45) ord = [ord[0]].concat(shuffle(ord.slice(1))); else ord = shuffle(ord);
-          let moved = false;
-          for (const o of ord) {
-            const nx = cx + o.dx, ny = cy + o.dy;
-            if (has(nx, ny) && zoneAt(nx, ny) === z) { tiles.push({ x: nx, y: ny }); present[ny * cols + nx] = 0; left--; cx = nx; cy = ny; pdx = o.dx; pdy = o.dy; moved = true; break; }
+      // пробный рост из нескольких голов — берём самую длинную змейку (клетки помечаем и возвращаем назад)
+      const grow = (hx, hy, d) => {
+        const z = zoneAt(hx, hy), tiles = [{ x: hx, y: hy }];
+        present[hy * cols + hx] = 0;
+        let cx = hx - d.dx, cy = hy - d.dy, pdx = -d.dx, pdy = -d.dy;
+        if (same(cx, cy, z)) {
+          tiles.push({ x: cx, y: cy }); present[cy * cols + cx] = 0;
+          let run = 2, runTarget = 1 + Math.floor(rng() * 4);
+          while (tiles.length < target) {
+            let bestO = null, bestS = 1e9;
+            for (const o of [{ dx: pdx, dy: pdy }, { dx: pdy, dy: pdx }, { dx: -pdy, dy: -pdx }]) {
+              const nx = cx + o.dx, ny = cy + o.dy;
+              if (!same(nx, ny, z)) continue;
+              const straight = o.dx === pdx && o.dy === pdy;
+              const deg = freeDeg(nx, ny, z); // 0 = тупик, 1 = коридор: такие забираем первыми, иначе останутся обрывки
+              let sc = rng() * 1.2;
+              if (deg <= 1) sc -= 2.5;
+              if (straight) sc += run < runTarget ? -1.2 : 1.4; // прямо, пока не набрали отрезок, потом поворот
+              if (sc < bestS) { bestS = sc; bestO = o; }
+            }
+            if (!bestO) break;
+            cx += bestO.dx; cy += bestO.dy;
+            if (bestO.dx === pdx && bestO.dy === pdy) run++; else { run = 1; runTarget = 1 + Math.floor(rng() * 4); }
+            pdx = bestO.dx; pdy = bestO.dy;
+            tiles.push({ x: cx, y: cy }); present[cy * cols + cx] = 0;
           }
-          if (!moved) break;
         }
+        for (const t of tiles) present[t.y * cols + t.x] = 1;
+        return { tiles, z, d };
+      };
+      let best = null;
+      for (let i = 0, tried = 0; i < cands.length && tried < 8; i++) {
+        const [x, y, d] = cands[i];
+        if (!same(x - d.dx, y - d.dy, zoneAt(x, y)) && (best || i < cands.length - 1)) continue;
+        tried++;
+        const g = grow(x, y, d);
+        if (!best || g.tiles.length > best.tiles.length) best = g;
+        if (best.tiles.length >= target) break;
       }
+      if (!best) { const [x, y, d] = cands[0]; best = grow(x, y, d); }
+      const { tiles, z, d } = best;
+      for (const t of tiles) take(t.x, t.y);
       snakes.push({ dir: d.name, tiles, zone: z });
     }
-    // одиночки: прицепить к хвосту соседней линии той же зоны (хвост снимается вместе с линией — безопасно)
-    const tailAt = new Map();
-    snakes.forEach((s) => { if (s.tiles.length >= 2) { const t = s.tiles[s.tiles.length - 1]; tailAt.set(t.x + "," + t.y, s); } });
-    for (let pass = 0; pass < 4; pass++) {
+    // короткие обрывки: клетку можно прицепить к хвосту линии, созданной РАНЬШЕ (она снимается раньше — путь никому не перекрывает)
+    const idx = new Map(snakes.map((s, i) => [s, i]));
+    const tailOwner = new Map();
+    const key = (t) => t.x + "," + t.y;
+    snakes.forEach((s) => { if (s.tiles.length >= minKeep) tailOwner.set(key(s.tiles[s.tiles.length - 1]), s); });
+    for (let pass = 0; pass < 6; pass++) {
+      let changed = false;
       for (const s of snakes) {
-        if (s.dead || s.tiles.length !== 1) continue;
-        const D = s.tiles[0];
-        for (const d of DIRS) {
-          const host = tailAt.get(D.x + d.dx + "," + (D.y + d.dy));
-          if (host && host !== s && !host.dead && host.zone === s.zone) {
-            tailAt.delete(D.x + d.dx + "," + (D.y + d.dy));
-            host.tiles.push({ x: D.x, y: D.y }); tailAt.set(D.x + "," + D.y, host);
-            s.dead = true; break;
-          }
+        if (s.dead || s.tiles.length >= minKeep) continue;
+        // обрывок цепляем с хвоста к голове: хвост должен касаться хвоста хозяина
+        const end = s.tiles[s.tiles.length - 1];
+        let host = null;
+        for (const dd of DIRS) {
+          const h = tailOwner.get((end.x + dd.dx) + "," + (end.y + dd.dy));
+          if (h && h !== s && !h.dead && idx.get(h) < idx.get(s) && (!host || (h.zone === s.zone && host.zone !== s.zone))) host = h;
         }
+        if (!host) continue;
+        tailOwner.delete(key(host.tiles[host.tiles.length - 1]));
+        for (let k = s.tiles.length - 1; k >= 0; k--) host.tiles.push(s.tiles[k]);
+        tailOwner.set(key(host.tiles[host.tiles.length - 1]), host);
+        s.dead = true; changed = true;
       }
+      if (!changed) break;
     }
+    let dropped = 0;
+    for (const s of snakes) if (!s.dead && s.tiles.length < minKeep) { s.dead = true; dropped += s.tiles.length; }
     const out = snakes.filter((s) => !s.dead).map((s) => ({ dir: s.dir, tiles: s.tiles, zone: s.zone }));
-    return { cols, rows, snakes: out, ok: left === 0 && solvable(out, cols, rows) };
+    return { cols, rows, snakes: out, dropped, ok: left === 0 && out.length > 0 && solvable(out, cols, rows) };
   }
 
   const api = { DIRS, DIR, mulberry32, solvable, generate };
