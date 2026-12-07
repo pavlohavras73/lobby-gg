@@ -3,7 +3,7 @@
   при prefers-reduced-motion рука стоит без анимации; первый удар показывает тост «Линия упёрлась…»;
 - в покое 0 перерисовок canvas за 2 с;
 - клавиши 0 / + / - / H / стрелки / Esc работают на ПК;
-- бот проходит уровни 1, 10, 40, 60; удар снимает сердце; в окне победы есть кнопка «Поделиться» и клик по ней копирует текст без ошибок;
+- бот проходит уровни 1, 10, 40, 60, 77 (картина), 168; удар снимает сердце; в окне победы есть кнопка «Поделиться» и клик по ней копирует текст без ошибок;
 - 0 ошибок в консоли; нет горизонтального скролла.
 Запуск: source tests/serve_like_prod.sh PORT; LOBBY_BASE=http://127.0.0.1:PORT/games uv run --with playwright python tests/browser_arrows.py
 """
@@ -144,7 +144,7 @@ with sync_playwright() as p:
                 bad.append(f"{vw}px клавиша H не включила подсказку: {st_h}")
             print(f"{vw}px клавиши + / - / ArrowRight / 0 / H: OK")
 
-        for lvl in (1, 10, 40, 60):
+        for lvl in (1, 10, 40, 60, 77, 168):
             pg.evaluate(f"__arrows.open({lvl})")
             pg.wait_for_timeout(700)
             if vw == 390: pg.screenshot(path=f"{SHOTS}/lv{lvl}_start_{vw}.png")

@@ -41,6 +41,7 @@
   .tier { font-size: 10px; padding: 2px 8px; border-radius: 999px; letter-spacing: .1em; }
   .tier.easy { background: rgba(198,255,61,.14); color: var(--acid); } .tier.hard { background: rgba(255,170,40,.16); color: #ffb13d; }
   .tier.super { background: rgba(255,46,99,.18); color: var(--hot); }
+  .tier.insane { background: linear-gradient(90deg, rgba(255,46,99,.28), rgba(150,60,255,.28)); color: #fff; box-shadow: 0 0 12px rgba(255,46,99,.45); }
   .hearts { display: flex; gap: 3px; font-size: 17px; line-height: 1; }
   .heart { transition: transform .2s, opacity .3s, filter .3s; }
   .heart.lost { opacity: .22; filter: grayscale(1); transform: scale(.8); }
@@ -211,7 +212,7 @@
   const UI = {
     ru: { back: "‹ Игры", logo: "СТРЕЛКИ", pitch: "Тапни линию — она улетит по стрелке. Врежется в другую — минус сердце. Убери все линии и собери картинку.",
       levels: "Уровни", album: "Альбом", play: "Играть · ур. {n}", again_all: "Пройти заново", collected: "Собрано картинок: {a} из {b}",
-      easy: "EASY", hard: "HARD", super: "SUPER HARD", win: "Готово!", lose: "Сердца кончились", lose_sub: "Картинка ждёт — попробуй ещё раз.",
+      easy: "EASY", hard: "HARD", super: "SUPER HARD", insane: "INSANE", win: "Готово!", lose: "Сердца кончились", lose_sub: "Картинка ждёт — попробуй ещё раз.",
       next: "Дальше", retry: "Ещё раз", to_levels: "Уровни", to_album: "В альбом", hint_none: "Подсказки кончились", empty_album: "Пока пусто — пройди первый уровень.",
       zoom_tip: "Щипок или колесо — зум, тащи — двигать поле", locked: "Сначала пройди предыдущий",
       tut_tap: "Тапни линию — она улетит по стрелке", tut_bump: "Линия упёрлась — сначала освободи путь",
@@ -219,7 +220,7 @@
       share: "Поделиться", share_text: "🎯 Стрелки — Lobby.gg\n{e} {name} · Уровень {lvl} · {stars}" },
     uk: { back: "‹ Ігри", logo: "СТРІЛКИ", pitch: "Тапни лінію — вона полетить за стрілкою. Вріжеться в іншу — мінус серце. Прибери всі лінії й збери картинку.",
       levels: "Рівні", album: "Альбом", play: "Грати · рів. {n}", again_all: "Пройти знову", collected: "Зібрано картинок: {a} з {b}",
-      easy: "EASY", hard: "HARD", super: "SUPER HARD", win: "Готово!", lose: "Серця скінчилися", lose_sub: "Картинка чекає — спробуй ще раз.",
+      easy: "EASY", hard: "HARD", super: "SUPER HARD", insane: "INSANE", win: "Готово!", lose: "Серця скінчилися", lose_sub: "Картинка чекає — спробуй ще раз.",
       next: "Далі", retry: "Ще раз", to_levels: "Рівні", to_album: "До альбому", hint_none: "Підказки скінчилися", empty_album: "Поки порожньо — пройди перший рівень.",
       zoom_tip: "Щипок або коліщатко — зум, тягни — рухати поле", locked: "Спершу пройди попередній",
       tut_tap: "Тапни лінію — вона полетить за стрілкою", tut_bump: "Лінія вперлася — спершу звільни шлях",
@@ -227,7 +228,7 @@
       share: "Поділитися", share_text: "🎯 Стрілки — Lobby.gg\n{e} {name} · Рівень {lvl} · {stars}" },
     en: { back: "‹ Games", logo: "ARROWS", pitch: "Tap a line and it flies off along its arrow. Hit another line and you lose a heart. Clear them all to reveal the picture.",
       levels: "Levels", album: "Album", play: "Play · lv. {n}", again_all: "Play again", collected: "Pictures collected: {a} of {b}",
-      easy: "EASY", hard: "HARD", super: "SUPER HARD", win: "Done!", lose: "Out of hearts", lose_sub: "The picture is waiting — try again.",
+      easy: "EASY", hard: "HARD", super: "SUPER HARD", insane: "INSANE", win: "Done!", lose: "Out of hearts", lose_sub: "The picture is waiting — try again.",
       next: "Next", retry: "Retry", to_levels: "Levels", to_album: "To album", hint_none: "No hints left", empty_album: "Empty for now — clear the first level.",
       zoom_tip: "Pinch or wheel to zoom, drag to move", locked: "Clear the previous level first",
       tut_tap: "Tap a line — it flies off along its arrow", tut_bump: "Line is blocked — clear the way first",
@@ -235,7 +236,7 @@
       share: "Share", share_text: "🎯 Arrows — Lobby.gg\n{e} {name} · Level {lvl} · {stars}" },
     de: { back: "‹ Spiele", logo: "PFEILE", pitch: "Tippe eine Linie an — sie fliegt in Pfeilrichtung davon. Trifft sie eine andere, verlierst du ein Herz. Räum alle weg und deck das Bild auf.",
       levels: "Level", album: "Album", play: "Spielen · Lv. {n}", again_all: "Nochmal spielen", collected: "Gesammelte Bilder: {a} von {b}",
-      easy: "EASY", hard: "HARD", super: "SUPER HARD", win: "Geschafft!", lose: "Keine Herzen mehr", lose_sub: "Das Bild wartet — versuch es nochmal.",
+      easy: "EASY", hard: "HARD", super: "SUPER HARD", insane: "INSANE", win: "Geschafft!", lose: "Keine Herzen mehr", lose_sub: "Das Bild wartet — versuch es nochmal.",
       next: "Weiter", retry: "Nochmal", to_levels: "Level", to_album: "Zum Album", hint_none: "Keine Tipps mehr", empty_album: "Noch leer — schaff das erste Level.",
       zoom_tip: "Zwei Finger oder Mausrad zum Zoomen, ziehen zum Verschieben", locked: "Erst das vorige Level schaffen",
       tut_tap: "Tippe eine Linie an — sie fliegt dem Pfeil nach", tut_bump: "Linie blockiert — mach erst den Weg frei",

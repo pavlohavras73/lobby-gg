@@ -4,7 +4,7 @@
  * - страницы — всегда из сети; без сети — офлайн-заглушка;
  * - API, WebSocket, вход/выход — не трогаем вообще.
  */
-const CACHE = "lobby-static-v34";  // v34: arrows — win fallback timer after the last line
+const CACHE = "lobby-static-v35";  // v35: arrows — 168 levels (100 new pictures + 8 public-domain paintings/NASA photos), INSANE tier, fast level screen
 const OFFLINE = "/games/static/offline.html";
 
 const PRECACHE = [

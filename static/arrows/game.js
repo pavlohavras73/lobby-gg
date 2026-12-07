@@ -62,12 +62,12 @@
   let combo = 0, comboUntil = 0;
 
   // ── уровень ───────────────────────────────────────────────
-  const tierOf = (i) => (i < 15 ? "easy" : i < 40 ? "hard" : "super");
+  const tierOf = (i) => (i < 15 ? "easy" : i < 40 ? "hard" : i < 100 ? "super" : "insane");
   const zonesOf = (lv) => lv.z.map((r) => [...r].map((c) => (c === "." ? -1 : +c)));
   function layoutFor(i) {
     const lv = DATA.levels[i];
     for (let k = 0; k < 6; k++) {
-      const L = GEN.generate(zonesOf(lv), { seed: 1000 + i * 7919 + k * 31, minLen: 8, maxLen: 18 + i, minKeep: 3 });
+      const L = GEN.generate(zonesOf(lv), { seed: 1000 + i * 7919 + k * 31, minLen: 8, maxLen: Math.min(18 + i, 140), minKeep: 3 });
       if (L.ok) return L;
     }
     return GEN.generate(zonesOf(lv), { seed: 7, minLen: 4, maxLen: 12, minKeep: 2 });
@@ -731,15 +731,35 @@
   }
   const firstOpen = () => { for (let i = 0; i < DATA.levels.length; i++) if (!save.stars[i]) return i; return 0; };
   const unlocked = (i) => i === 0 || DEBUG || !!save.stars[i - 1] || !!save.stars[i];
+  // мини-картинка: одна клетка = один пиксель через ImageData, потом одно масштабирование (раньше fillRect на каждую клетку — 160 уровней по 10 тыс. клеток тормозили экран уровней)
+  const picCache = new WeakMap();
+  function picBitmap(lv, solved) {
+    let byLv = picCache.get(lv);
+    if (!byLv) { byLv = {}; picCache.set(lv, byLv); }
+    const key = solved ? "on" : "off";
+    let c = byLv[key];
+    if (c) return c;
+    c = document.createElement("canvas"); c.width = lv.w; c.height = lv.h;
+    const g = c.getContext("2d"), img = g.createImageData(lv.w, lv.h), d = img.data;
+    const rgb = (solved ? lv.pal : ["#262534"]).map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+    for (let y = 0; y < lv.h; y++) {
+      const row = lv.z[y];
+      for (let x = 0; x < lv.w; x++) {
+        const ch = row.charCodeAt(x); if (ch === 46) continue; // "."
+        const col = rgb[solved ? ch - 48 : 0], o = (y * lv.w + x) * 4;
+        d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    byLv[key] = c;
+    return c;
+  }
   function drawPic(canvas, lv, solved) {
     const g = canvas.getContext("2d"), cw = canvas.width, ch = canvas.height, s = Math.min(cw / lv.w, ch / lv.h) * 0.86;
     const ox = (cw - lv.w * s) / 2, oy = (ch - lv.h * s) / 2;
     g.clearRect(0, 0, cw, ch);
-    for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
-      const c = lv.z[y][x]; if (c === ".") continue;
-      g.fillStyle = solved ? lv.pal[+c] : "#262534";
-      g.fillRect(Math.floor(ox + x * s), Math.floor(oy + y * s), Math.ceil(s), Math.ceil(s));
-    }
+    g.imageSmoothingEnabled = false;
+    g.drawImage(picBitmap(lv, solved), Math.round(ox), Math.round(oy), Math.round(lv.w * s), Math.round(lv.h * s));
     if (!solved) { g.fillStyle = "rgba(255,255,255,.55)"; g.font = `900 ${Math.round(cw * 0.3)}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?", cw / 2, ch / 2); }
   }
   function renderHome() {
@@ -750,7 +770,16 @@
     $("homeCount").textContent = fmt(UI.collected, { a: Object.keys(save.stars).length, b: DATA.levels.length });
   }
   function openHome() { G = null; syncTut(); hideModal(); setScreen("home"); renderHome(); requestDraw(); }
+  // плитки уровней рисуются, только когда попадают на экран (160 картинок сразу — заметная пауза на слабых телефонах)
+  const lazyIO = "IntersectionObserver" in window ? new IntersectionObserver((ents) => {
+    for (const e of ents) {
+      if (!e.isIntersecting || !e.target._pic) continue;
+      const [lv, solved] = e.target._pic; e.target._pic = null;
+      drawPic(e.target, lv, solved); lazyIO.unobserve(e.target);
+    }
+  }, { rootMargin: "300px 0px" }) : null;
   function openLevels() {
+    if (lazyIO) lazyIO.disconnect();
     hideModal();
     const grid = $("lvGrid"); grid.textContent = "";
     const cur = firstOpen();
@@ -758,7 +787,8 @@
       const b = document.createElement("button"); b.type = "button"; b.className = "tile";
       const open = unlocked(i), st = save.stars[i] || 0;
       if (!open) b.classList.add("locked"); if (i === cur) b.classList.add("cur");
-      const c = document.createElement("canvas"); c.width = 120; c.height = 120; drawPic(c, lv, st > 0);
+      const c = document.createElement("canvas"); c.width = 120; c.height = 120;
+      if (lazyIO) { c._pic = [lv, st > 0]; lazyIO.observe(c); } else drawPic(c, lv, st > 0);
       b.appendChild(c);
       b.insertAdjacentHTML("beforeend", `<span class="num">${i + 1}</span><span class="st">${st ? "★".repeat(st) : open ? "" : "🔒"}</span>`);
       b.setAttribute("aria-label", (i + 1) + (st ? " " + (lv.n[LANG] || lv.n.ru) : ""));

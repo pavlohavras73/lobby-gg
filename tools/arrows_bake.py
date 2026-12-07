@@ -35,12 +35,147 @@ PICS = [
     ("🚗", "Машина", "Машина", "Car", "Auto"), ("🐧", "Пингвин", "Пінгвін", "Penguin", "Pinguin"), ("🎃", "Тыква", "Гарбуз", "Pumpkin", "Kürbis"),
     ("🦉", "Сова", "Сова", "Owl", "Eule"), ("🐳", "Кит", "Кит", "Whale", "Wal"), ("🗿", "Моаи", "Моаї", "Moai", "Moai"),
 ]
-N = len(PICS)
+
+# уровни 61–160: (эмодзи, ru, uk, en, de) — порядок перемешан один раз фиксированным сидом в main(), менять список = менять раскладки
+PICS2 = [
+    ("🍥", "Нарутомаки", "Нарутомакі", "Narutomaki", "Narutomaki"), ("🪭", "Веер", "Віяло", "Fan", "Fächer"), ("🥷", "Ниндзя", "Ніндзя", "Ninja", "Ninja"),
+    ("⛩️", "Тории", "Торії", "Torii", "Torii"), ("🏯", "Замок", "Замок", "Castle", "Burg"), ("🏮", "Фонарь", "Ліхтар", "Lantern", "Laterne"),
+    ("🎏", "Карпы", "Коропи", "Carp kites", "Karpfen"), ("👺", "Тэнгу", "Тенгу", "Tengu", "Tengu"), ("👹", "Óни", "Оні", "Oni", "Oni"),
+    ("🍜", "Рамен", "Рамен", "Ramen", "Ramen"), ("🗡️", "Кинжал", "Кинджал", "Dagger", "Dolch"), ("⚔️", "Мечи", "Мечі", "Swords", "Schwerter"),
+    ("🐲", "Морда дракона", "Морда дракона", "Dragon face", "Drachenkopf"), ("🦑", "Кальмар", "Кальмар", "Squid", "Tintenfisch"), ("🦀", "Краб", "Краб", "Crab", "Krabbe"),
+    ("🦞", "Омар", "Омар", "Lobster", "Hummer"), ("🐍", "Змея", "Змія", "Snake", "Schlange"), ("🦂", "Скорпион", "Скорпіон", "Scorpion", "Skorpion"),
+    ("🕷️", "Паук", "Павук", "Spider", "Spinne"), ("🦇", "Летучая мышь", "Кажан", "Bat", "Fledermaus"), ("🧛", "Вампир", "Вампір", "Vampire", "Vampir"),
+    ("🧙", "Маг", "Маг", "Wizard", "Zauberer"), ("🪐", "Сатурн", "Сатурн", "Saturn", "Saturn"), ("☄️", "Комета", "Комета", "Comet", "Komet"),
+    ("👾", "Пиксельный монстр", "Піксельний монстр", "Pixel monster", "Pixelmonster"), ("🛰️", "Спутник", "Супутник", "Satellite", "Satellit"),
+    ("🔭", "Телескоп", "Телескоп", "Telescope", "Teleskop"), ("🏎️", "Болид", "Болід", "Race car", "Rennwagen"), ("🚁", "Вертолёт", "Гелікоптер", "Helicopter", "Hubschrauber"),
+    ("✈️", "Самолёт", "Літак", "Plane", "Flugzeug"), ("⛵", "Парусник", "Вітрильник", "Sailboat", "Segelboot"), ("🚂", "Паровоз", "Паротяг", "Steam train", "Dampflok"),
+    ("🌮", "Тако", "Тако", "Taco", "Taco"), ("🍟", "Картошка фри", "Картопля фрі", "Fries", "Pommes"), ("🍿", "Попкорн", "Попкорн", "Popcorn", "Popcorn"),
+    ("🧁", "Капкейк", "Капкейк", "Cupcake", "Cupcake"), ("🍭", "Леденец", "Льодяник", "Lollipop", "Lutscher"), ("🥑", "Авокадо", "Авокадо", "Avocado", "Avocado"),
+    ("🍓", "Клубника", "Полуниця", "Strawberry", "Erdbeere"), ("🍍", "Ананас", "Ананас", "Pineapple", "Ananas"), ("🍇", "Виноград", "Виноград", "Grapes", "Trauben"),
+    ("🐺", "Волк", "Вовк", "Wolf", "Wolf"), ("🐯", "Тигр", "Тигр", "Tiger", "Tiger"), ("🦅", "Орёл", "Орел", "Eagle", "Adler"),
+    ("🦩", "Фламинго", "Фламінго", "Flamingo", "Flamingo"), ("🦚", "Павлин", "Павич", "Peacock", "Pfau"), ("🦜", "Попугай", "Папуга", "Parrot", "Papagei"),
+    ("🐬", "Дельфин", "Дельфін", "Dolphin", "Delfin"), ("🐘", "Слон", "Слон", "Elephant", "Elefant"), ("🦒", "Жираф", "Жираф", "Giraffe", "Giraffe"),
+    ("🦓", "Зебра", "Зебра", "Zebra", "Zebra"), ("🦘", "Кенгуру", "Кенгуру", "Kangaroo", "Känguru"), ("🐝", "Пчела", "Бджола", "Bee", "Biene"),
+    ("🐞", "Божья коровка", "Сонечко", "Ladybug", "Marienkäfer"), ("🐊", "Крокодил", "Крокодил", "Crocodile", "Krokodil"), ("🦕", "Диплодок", "Диплодок", "Diplodocus", "Diplodocus"),
+    ("☯️", "Инь-ян", "Інь-ян", "Yin yang", "Yin und Yang"), ("☮️", "Пацифик", "Пацифік", "Peace", "Peace"), ("⚛️", "Атом", "Атом", "Atom", "Atom"),
+    ("🔱", "Трезубец", "Тризубець", "Trident", "Dreizack"), ("⚜️", "Лилия", "Лілія", "Fleur-de-lis", "Lilie"), ("🧿", "Назар", "Назар", "Nazar", "Nazar"),
+    ("🪬", "Хамса", "Хамса", "Hamsa", "Hamsa"), ("💣", "Бомба", "Бомба", "Bomb", "Bombe"), ("🔮", "Хрустальный шар", "Кришталева куля", "Crystal ball", "Kristallkugel"),
+    ("🎯", "Мишень", "Мішень", "Target", "Zielscheibe"), ("⚓", "Якорь", "Якір", "Anchor", "Anker"), ("🛡️", "Щит", "Щит", "Shield", "Schild"),
+    ("🏹", "Лук", "Лук", "Bow", "Bogen"), ("🎭", "Маски", "Маски", "Masks", "Masken"), ("🗽", "Статуя Свободы", "Статуя Свободи", "Statue of Liberty", "Freiheitsstatue"),
+    ("🗼", "Башня", "Вежа", "Tower", "Turm"), ("🏛️", "Храм", "Храм", "Temple", "Tempel"), ("🏝️", "Остров", "Острів", "Island", "Insel"),
+    ("🎆", "Салют", "Салют", "Fireworks", "Feuerwerk"), ("🌃", "Ночной город", "Нічне місто", "Night city", "Stadt bei Nacht"), ("🌉", "Мост", "Міст", "Bridge", "Brücke"),
+    ("🌌", "Галактика", "Галактика", "Galaxy", "Galaxie"), ("🏙️", "Небоскрёбы", "Хмарочоси", "Skyline", "Skyline"), ("🌅", "Рассвет", "Світанок", "Sunrise", "Sonnenaufgang"),
+    ("🎢", "Американские горки", "Американські гірки", "Roller coaster", "Achterbahn"), ("🎡", "Колесо обозрения", "Оглядове колесо", "Ferris wheel", "Riesenrad"),
+    ("📻", "Радио", "Радіо", "Radio", "Radio"), ("💿", "Диск", "Диск", "Disc", "CD"), ("🎙️", "Студийный микрофон", "Студійний мікрофон", "Studio mic", "Studiomikro"),
+    ("🪩", "Диско-шар", "Диско-куля", "Disco ball", "Discokugel"), ("💰", "Мешок денег", "Мішок грошей", "Money bag", "Geldsack"), ("🎲", "Кубик", "Кубик", "Dice", "Würfel"),
+    ("🃏", "Джокер", "Джокер", "Joker", "Joker"), ("🇺🇦", "Флаг Украины", "Прапор України", "Flag of Ukraine", "Flagge der Ukraine"),
+    ("🇩🇪", "Флаг Германии", "Прапор Німеччини", "Flag of Germany", "Flagge Deutschlands"), ("🇯🇵", "Флаг Японии", "Прапор Японії", "Flag of Japan", "Flagge Japans"),
+    ("🇧🇷", "Флаг Бразилии", "Прапор Бразилії", "Flag of Brazil", "Flagge Brasiliens"), ("🦾", "Кибер-рука", "Кібер-рука", "Cyber arm", "Cyberarm"),
+    ("🧠", "Мозг", "Мозок", "Brain", "Gehirn"), ("🫀", "Анатомическое сердце", "Анатомічне серце", "Anatomical heart", "Anatomisches Herz"),
+    ("🪼", "Медуза", "Медуза", "Jellyfish", "Qualle"), ("🐦‍🔥", "Феникс", "Фенікс", "Phoenix", "Phönix"), ("🌪️", "Торнадо", "Торнадо", "Tornado", "Tornado"),
+    ("🐆", "Леопард", "Леопард", "Leopard", "Leopard"),
+]
+N = len(PICS)  # первые 60 уровней — размеры по старой формуле, их раскладки не меняем
+N2 = len(PICS2)
 SIZE_MIN, SIZE_MAX = 24, 96  # крупные запутанные узоры: уровень 1 ≈ 24 клетки, последний ≈ 96
 
 
+# картины и фото из общественного достояния (источники и авторы — tools/arrows_src/CREDITS.md)
+# (файл, эмодзи-метка, ru, uk, en, de)
+PHOTOS = [
+    ("wave.jpg", "🌊", "Большая волна", "Велика хвиля", "The Great Wave", "Die große Welle"),
+    ("mona.jpg", "🖼️", "Мона Лиза", "Мона Ліза", "Mona Lisa", "Mona Lisa"),
+    ("bluemarble.jpg", "🌍", "Земля из космоса", "Земля з космосу", "Blue Marble", "Blaue Murmel"),
+    ("scream.jpg", "😱", "Крик", "Крик", "The Scream", "Der Schrei"),
+    ("redfuji.jpg", "🗻", "Красная Фудзи", "Червона Фудзі", "Red Fuji", "Roter Fuji"),
+    ("starry.jpg", "🌌", "Звёздная ночь", "Зоряна ніч", "The Starry Night", "Sternennacht"),
+    ("saturn.jpg", "🪐", "Сатурн (снимок NASA)", "Сатурн (знімок NASA)", "Saturn (NASA photo)", "Saturn (NASA-Foto)"),
+    ("vangogh.jpg", "🎨", "Ван Гог", "Ван Гог", "Van Gogh", "Van Gogh"),
+]
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "arrows_src")
+
+
+def photo_colors(pal, used):
+    """Цвета зон фото: яркость по рангу (тёмное темнее, светлое светлее, но всё читается на тёмном фоне), оттенок свой, насыщенность выше."""
+    def lum(v):
+        r, g, b = pal[v * 3:v * 3 + 3]
+        return 0.299 * r + 0.587 * g + 0.114 * b
+    order = sorted(used, key=lum)
+    out = {}
+    for rank, v in enumerate(order):
+        r, g, b = (c / 255 for c in pal[v * 3:v * 3 + 3])
+        h, s, _ = colorsys.rgb_to_hsv(r, g, b)
+        f = rank / max(1, len(order) - 1)
+        vv = 0.55 + 0.45 * f
+        if s < 0.15:
+            h, ss = 0.62, 0.10 + 0.25 * (1 - f)
+        else:
+            ss = min(1, s * 1.5 + 0.25)
+        rr, gg, bb = colorsys.hsv_to_rgb(h, ss, vv)
+        out[v] = "#%02x%02x%02x" % (round(rr * 255), round(gg * 255), round(bb * 255))
+    return out
+
+
+def bake_photo(path, n, k=6, min_island=12):
+    """Фото → зоны: медианный фильтр, уменьшение до n клеток по длинной стороне, k цветов, сглаживание, мелкие острова — в соседнюю зону,
+    фон (цвет больше половины рамки) убирается."""
+    from collections import Counter, deque
+    from PIL import ImageFilter
+    im = Image.open(path).convert("RGB").filter(ImageFilter.MedianFilter(3))
+    s = n / max(im.size)
+    W, H = max(8, round(im.width * s)), max(8, round(im.height * s))
+    q = im.resize((W, H), Image.LANCZOS).quantize(colors=k, method=Image.Quantize.MEDIANCUT, kmeans=3)
+    pal = q.getpalette()[:k * 3]
+    z = [[q.getpixel((x, y)) for x in range(W)] for y in range(H)]
+    for _ in range(2):
+        nz = [r[:] for r in z]
+        for y in range(H):
+            for x in range(W):
+                c = Counter(z[yy][xx] for yy in range(max(0, y - 1), min(H, y + 2)) for xx in range(max(0, x - 1), min(W, x + 2)))
+                v, cnt = c.most_common(1)[0]
+                if cnt >= 5:
+                    nz[y][x] = v
+        z = nz
+    for _ in range(3):
+        seen = [[False] * W for _ in range(H)]
+        for y in range(H):
+            for x in range(W):
+                if seen[y][x]:
+                    continue
+                v = z[y][x]
+                comp, dq, nb = [], deque([(x, y)]), Counter()
+                seen[y][x] = True
+                while dq:
+                    cx, cy = dq.popleft()
+                    comp.append((cx, cy))
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        nx, ny = cx + dx, cy + dy
+                        if 0 <= nx < W and 0 <= ny < H:
+                            if z[ny][nx] == v and not seen[ny][nx]:
+                                seen[ny][nx] = True
+                                dq.append((nx, ny))
+                            elif z[ny][nx] != v:
+                                nb[z[ny][nx]] += 1
+                if len(comp) < min_island and nb:
+                    t = nb.most_common(1)[0][0]
+                    for cx, cy in comp:
+                        z[cy][cx] = t
+    border = Counter([z[0][x] for x in range(W)] + [z[H - 1][x] for x in range(W)] + [z[y][0] for y in range(H)] + [z[y][W - 1] for y in range(H)])
+    bg, bn = border.most_common(1)[0]
+    if bn < 0.5 * sum(border.values()):
+        bg = None
+    used = sorted({v for r in z for v in r if v != bg})
+    cols = photo_colors(pal, used)
+    idx = {v: i for i, v in enumerate(used)}
+    rows = ["".join("." if v == bg else str(idx[v]) for v in r) for r in z]
+    return {"w": W, "h": H, "pal": [cols[v] for v in used], "z": rows, "cells": sum(len(r) - r.count(".") for r in rows)}
+
+
 def size_for(i):
-    return round(SIZE_MIN + (SIZE_MAX - SIZE_MIN) * (i / (N - 1)) ** 1.15)
+    if i < N:
+        return round(SIZE_MIN + (SIZE_MAX - SIZE_MIN) * (i / (N - 1)) ** 1.15)
+    # 61–160: от 96 до 128 клеток — крупнее и запутаннее
+    return round(SIZE_MAX + (128 - SIZE_MAX) * ((i - N) / max(1, N2 + len(PHOTOS) - 1)))
 
 
 def neon(rgb):
@@ -110,14 +245,26 @@ def bake(ch, n, font):
 def main():
     font = ImageFont.truetype(FONT, 109)
     levels = []
-    for i, (ch, ru, uk, en, de) in enumerate(PICS):
-        lv = bake(ch, size_for(i), font)
+    import random
+    rest = PICS2[:]
+    random.Random(2026).shuffle(rest)
+    items = [("emoji",) + p for p in PICS + rest]
+    for k, ph in enumerate(PHOTOS):  # картины — каждые 12 уровней, начиная с 65-го
+        items.insert(N + 4 + k * 12, ("photo",) + ph)
+    for i, (kind, *rest_) in enumerate(items):
+        if kind == "photo":
+            fn, ch, ru, uk, en, de = rest_
+            lv = bake_photo(os.path.join(SRC, fn), size_for(i))
+            lv["photo"] = 1
+        else:
+            ch, ru, uk, en, de = rest_
+            lv = bake(ch, size_for(i), font)
         lv.update({"e": ch, "n": {"ru": ru, "uk": uk, "en": en, "de": de}})
         levels.append(lv)
         print(f"{i + 1:2} {ch} {lv['w']}x{lv['h']} cells={lv['cells']} colors={len(lv['pal'])}")
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
-        json.dump({"v": 1, "source": "Noto Color Emoji (Google), OFL 1.1 / Apache 2.0", "levels": levels}, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump({"v": 1, "source": "Noto Color Emoji (Google), OFL 1.1 / Apache 2.0; public-domain artworks and NASA photos (tools/arrows_src/CREDITS.md)", "levels": levels}, f, ensure_ascii=False, separators=(",", ":"))
     print("→", OUT, os.path.getsize(OUT), "bytes")
 
 
