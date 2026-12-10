@@ -4,7 +4,7 @@
  * - страницы — всегда из сети; без сети — офлайн-заглушка;
  * - API, WebSocket, вход/выход — не трогаем вообще.
  */
-const CACHE = "lobby-static-v36";  // v36: snake 2.0 — modes (classic/campaign/daily), power-ups, combos, skins
+const CACHE = "lobby-static-v37";  // v37: 2048 2.0 — campaign (rocks, jokers, bombs, hidden paintings), daily run, boosters, tile themes
 const OFFLINE = "/games/static/offline.html";
 
 const PRECACHE = [
@@ -33,6 +33,18 @@ const PRECACHE = [
   "/games/static/arrows/game.js",
   "/games/static/arrows/levels.json",
   "/games/static/snake.html",
+  "/games/static/g2048.html",
+  "/games/static/g2048/engine.js",
+  "/games/static/g2048/levels.js",
+  "/games/static/g2048/game.js",
+  "/games/static/g2048/pics/wave.jpg",
+  "/games/static/g2048/pics/mona.jpg",
+  "/games/static/g2048/pics/bluemarble.jpg",
+  "/games/static/g2048/pics/scream.jpg",
+  "/games/static/g2048/pics/redfuji.jpg",
+  "/games/static/g2048/pics/starry.jpg",
+  "/games/static/g2048/pics/saturn.jpg",
+  "/games/static/g2048/pics/vangogh.jpg",
   "/games/static/snake/levels.js",
   "/games/static/snake/game.js",
   "/games/static/shuttle/data.js",
@@ -88,7 +100,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin || !url.pathname.startsWith("/games/")) return;
 
   if (req.mode === "navigate") {
-    const fallback = url.pathname === "/games/arrows" ? "/games/static/arrows.html" : url.pathname === "/games/snake" ? "/games/static/snake.html" : OFFLINE;
+    const fallback = url.pathname === "/games/arrows" ? "/games/static/arrows.html" : url.pathname === "/games/snake" ? "/games/static/snake.html" : url.pathname === "/games/g2048" ? "/games/static/g2048.html" : OFFLINE;
     e.respondWith(fetch(req).catch(() => caches.match(fallback)));
     return;
   }

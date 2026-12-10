@@ -27,11 +27,12 @@ def test_single_player_share():
         # 1. 2048
         print("Checking 2048 share...")
         page.goto(f"{BASE}/g2048", wait_until="networkidle")
-        page.evaluate("() => endGame(false)")
-        page.wait_for_selector("#afxShareBtn:visible", timeout=3000)
+        page.click("#mClassic")
+        page.evaluate("() => endGame()")
+        page.wait_for_selector("#mShare:visible", timeout=3000)
         os.makedirs("qa_shots/stage14", exist_ok=True)
         page.screenshot(path="qa_shots/stage14/share_modal_2048.png")
-        page.click("#afxShareBtn")
+        page.click("#mShare")
         page.wait_for_timeout(300)
         print("2048 share OK!")
 

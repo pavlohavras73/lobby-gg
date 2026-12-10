@@ -26,24 +26,17 @@ def test_records():
         # 1. 2048
         print("Checking 2048 record...")
         page.goto(f"{BASE}/g2048", wait_until="networkidle")
-        page.evaluate("() => { localStorage.setItem('jg_best_2048', '100'); best = 100; runStartBest = 100; document.getElementById('best').textContent = '100'; }")
-        assert page.locator("#best").inner_text() == "100", "2048 HUD record mismatch before run"
-
-        # End game with score higher than record
-        page.evaluate("""() => {
-            score = 350;
-            if (score > best) {
-                best = score;
-                localStorage.setItem('jg_best_2048', String(best));
-                localStorage.setItem('g2048_best', String(best));
-                document.getElementById('best').textContent = best;
-            }
-            isNewRecord = true;
-            endGame(false);
-        }""")
-        page.wait_for_selector("#afxRecordBadge:visible", timeout=3000)
+        page.evaluate("() => localStorage.setItem('jg_best_2048', '1')")
+        page.reload(wait_until="networkidle")
+        # 2048 2.0: реальная партия в классике → рекорд пишется в jg_best_2048 и показывается значок
+        page.click("#mClassic")
+        for k in ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowDown"] * 8:
+            page.keyboard.press(k)
+        score_2048 = page.inner_text("#score")
+        page.evaluate("() => endGame()")
+        page.wait_for_selector("#recBadge:visible", timeout=3000)
         rec_2048 = page.evaluate("() => localStorage.getItem('jg_best_2048')")
-        assert rec_2048 == "350", f"Expected jg_best_2048=350, got {rec_2048}"
+        assert rec_2048 == score_2048 and int(score_2048) > 1, f"Expected jg_best_2048={score_2048}, got {rec_2048}"
         os.makedirs("qa_shots/stage15", exist_ok=True)
         page.screenshot(path="qa_shots/stage15/record_badge_2048.png")
         print("2048 record OK!")

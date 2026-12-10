@@ -3,600 +3,347 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title data-i18n="page_title">Lobby.gg — 2048</title>
+<title data-i18n="page_title">2048 — Lobby.gg</title>
 <link rel="icon" type="image/svg+xml" href="/games/static/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/games/static/theme.css">
-<link rel="stylesheet" href="/games/static/game-ui.css">
+<meta name="theme-color" content="#07070c">
 <style>
-  *{box-sizing:border-box}
-  body{
-    display:flex;flex-direction:column;align-items:center;
-    height:100vh;height:100dvh;margin:0;
-    padding:max(8px,var(--sat)) max(12px,var(--sar)) max(12px,var(--sab)) max(12px,var(--sal));
-    -webkit-user-select:none;user-select:none;touch-action:none;overflow:hidden;
-    background:#060810;color:var(--text);font-family:'Inter',system-ui,sans-serif;
+  :root {
+    --bg: #07070c; --panel: rgba(17,16,26,.94); --line: rgba(255,255,255,.11); --text: #f5f4fb; --dim: #9d9bb0;
+    --hot: #ff2e63; --acid: #c6ff3d; --cyan: #3de2ff; --gold: #ffd23f; --violet: #b26bff;
+    --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+    --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
   }
-  .game-topbar{max-width:420px;margin-bottom:4px;flex:none}
-  .langbar{display:flex;gap:4px;justify-content:center;margin:2px auto 6px;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:999px;padding:4px;width:max-content;flex:none}
-  .langbar button{width:auto;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:800;font-size:12px;padding:4px 11px;border-radius:999px;cursor:pointer;letter-spacing:.5px}
-  .langbar button.active{background:var(--crimson-deep);color:#fff;box-shadow:0 0 14px rgba(255,34,56,.4)}
-  .bar{display:flex;gap:8px;width:100%;max-width:400px;justify-content:space-between;align-items:center;margin:4px 0 8px;flex:none}
-  .score{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:12px;padding:6px 14px;text-align:center;min-width:74px}
-  .score .l{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;font-weight:800}
-  .score .v{font-size:18px;font-weight:900;line-height:1.15}
-  button.sec{width:auto;padding:9px 16px;margin:0;border-radius:12px;font-weight:800}
-  .board{
-    position:relative;
-    background:linear-gradient(160deg,rgba(22,26,38,.95),rgba(11,14,22,.98));
-    border:1px solid rgba(255,255,255,.12);
-    border-radius:16px;padding:8px;touch-action:none;
-    box-shadow:0 18px 46px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.08);
-    flex:none;
-  }
-  .cellbg{
-    position:absolute;left:0;top:0;
-    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.035);
-    border-radius:10px;pointer-events:none;
-  }
-  .tile{
-    position:absolute;left:0;top:0;z-index:2;
-    pointer-events:none;will-change:transform;
-  }
-  @media (prefers-reduced-motion: no-preference){
-    .tile{transition:transform .13s cubic-bezier(.2,.9,.3,1)}
-    .tile.new .tile-inner{animation:gPop .18s cubic-bezier(.22,1.25,.36,1) both}
-    .tile.merged .tile-inner{animation:gBump .2s cubic-bezier(.22,1.3,.36,1) both}
-  }
-  .tile-inner{
-    width:100%;height:100%;border-radius:10px;
-    display:flex;align-items:center;justify-content:center;
-    font-weight:900;letter-spacing:-.5px;color:#fff;
-    border:1px solid rgba(255,255,255,.18);
-    box-shadow:inset 0 2px 2px rgba(255,255,255,.22),inset 0 -3px 6px rgba(0,0,0,.28),0 4px 12px rgba(0,0,0,.35);
-    text-shadow:0 1px 3px rgba(0,0,0,.4);
-  }
-  @keyframes gPop{0%{transform:scale(.35);opacity:.2}100%{transform:scale(1);opacity:1}}
-  @keyframes gBump{0%{transform:scale(1)}45%{transform:scale(1.16)}100%{transform:scale(1)}}
-  .hint{color:var(--muted);font-size:12.5px;margin-top:12px;text-align:center;flex:none}
-  .backlink{margin-top:10px;color:var(--muted);font-size:13px;text-decoration:none;flex:none}
-  @media (max-width:360px){
-    .langbar button{font-size:10px;padding:3px 7px}
-    .score{padding:5px 10px;min-width:64px}
-    .score .v{font-size:16px}
-  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body.playing { touch-action: none; }
+  nav, footer, .bottom-nav, #tab-bar, .app-tab-bar { display: none !important; }
+  body::before, body::after { display: none !important; animation: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; width: auto; margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 0;
+    background: none; box-shadow: none; letter-spacing: normal; overflow: visible; transition: transform .12s; }
+  button::after { content: none; }
+  button:not(:disabled):hover { transform: none; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; z-index: 0; }
+
+  /* ── HUD ── */
+  #hud { position: fixed; left: 0; right: 0; top: 0; z-index: 10; display: none; align-items: center; gap: 10px;
+    padding: calc(10px + var(--st)) calc(12px + var(--sr)) 6px calc(12px + var(--sl)); pointer-events: none; max-width: 600px; margin: 0 auto; }
+  body.playing #hud { display: flex; }
+  .hb { pointer-events: auto; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; flex: none;
+    background: rgba(10,10,16,.7); border: 1px solid var(--line); font-size: 15px; font-weight: 900; }
+  .hb:active { transform: scale(.9); }
+  body.modal #bPause { visibility: hidden; }
+  .hmid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #score { font-size: 34px; font-weight: 1000; line-height: 1; letter-spacing: -.02em; text-shadow: 3px 3px 0 var(--hot); font-variant-numeric: tabular-nums; }
+  .gbar { width: min(190px, 46vw); height: 5px; border-radius: 5px; background: rgba(255,255,255,.1); overflow: hidden; }
+  #gbarFill { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--cyan), var(--acid)); transform-origin: left; transform: scaleX(0); transition: transform .25s; }
+  #sub { font-size: 12px; font-weight: 800; color: #d5d3e4; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-shadow: 0 1px 4px #000; }
+  #side { min-width: 66px; text-align: center; padding: 4px 8px; border-radius: 12px; background: rgba(10,10,16,.7); border: 1px solid var(--line); }
+  #side .l { font-size: 9px; font-weight: 900; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+  #side .v { font-size: 19px; font-weight: 1000; font-variant-numeric: tabular-nums; }
+  #side.warn { border-color: var(--hot); box-shadow: 0 0 14px rgba(255,46,99,.45); }
+  #side.warn .v { color: var(--hot); }
+
+  #tools { position: fixed; left: 50%; bottom: calc(14px + var(--sb)); transform: translateX(-50%); z-index: 10; display: none; gap: 10px; }
+  body.playing #tools { display: flex; }
+  body.modal #tools { visibility: hidden; }
+  #tools.daily { display: none !important; }
+  .tb { position: relative; height: 56px; min-width: 64px; padding: 0 14px; border-radius: 17px; display: flex; align-items: center; justify-content: center; gap: 7px;
+    background: rgba(20,19,30,.92); border: 1.5px solid var(--line); font-size: 22px; font-weight: 1000; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+  .tb .n { position: absolute; top: -7px; right: -7px; min-width: 22px; height: 22px; border-radius: 11px; padding: 0 6px; display: grid; place-items: center;
+    font-size: 12px; background: var(--gold); color: #0a0a10; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+  .tb:disabled { opacity: .35; }
+  .tb:not(:disabled):active { transform: scale(.92); }
+  .tb.on { border-color: var(--acid); background: rgba(198,255,61,.18); box-shadow: 0 0 18px rgba(198,255,61,.35); }
+  #toolTip { position: fixed; left: 50%; bottom: calc(84px + var(--sb)); transform: translateX(-50%); z-index: 11; display: none; padding: 8px 14px; border-radius: 999px;
+    background: rgba(17,16,26,.94); border: 1.5px solid var(--acid); font-weight: 900; font-size: 13px; white-space: nowrap; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; }
+  body.playing #toolTip.on { display: block; }
+
+  /* ── экраны ── */
+  .screen { position: fixed; inset: 0; z-index: 20; display: none; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: calc(14px + var(--st)) calc(16px + var(--sr)) calc(24px + var(--sb)) calc(16px + var(--sl));
+    background: radial-gradient(80% 45% at 50% 105%, rgba(255,46,99,.2), transparent 60%), radial-gradient(60% 40% at 90% 0%, rgba(61,226,255,.16), transparent 60%), var(--bg); }
+  .screen.on { display: block; }
+  .wrapc { max-width: 460px; margin: 0 auto; }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .top h2 { margin: 0; font-size: 22px; font-weight: 1000; text-transform: uppercase; letter-spacing: .05em; }
+  .back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: rgba(10,10,16,.7); font-weight: 800; font-size: 14px; text-decoration: none; color: var(--text); }
+  .htop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .langbar { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(18,18,26,.9); border: 1px solid var(--line); }
+  .langbar button { font-weight: 800; font-size: 11px; padding: 0 9px; min-height: 36px; border-radius: 999px; color: var(--dim); letter-spacing: .03em; }
+  @media (pointer: coarse) { .langbar button { min-height: 44px; min-width: 44px; } }
+  .langbar button.active { background: var(--hot); color: #fff; box-shadow: 0 0 12px rgba(255,46,99,.45); }
+  .logo { margin: 4vh 0 0; text-align: center; }
+  .logo h1 { margin: 0; font-size: clamp(64px, 24vw, 130px); font-weight: 1000; line-height: .85; letter-spacing: -.03em;
+    color: var(--gold); text-shadow: 4px 4px 0 var(--hot), 9px 9px 0 rgba(0,0,0,.6); transform: rotate(-4deg); }
+  .logo p { color: #cfcde0; max-width: 340px; margin: 14px auto 0; font-size: 14.5px; line-height: 1.45; }
+  #homeTiles { display: block; width: 100%; height: 64px; margin-top: 12px; }
+  .modes { display: grid; gap: 10px; margin-top: 14px; }
+  .mode { display: grid; grid-template-columns: 54px 1fr auto; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; border-radius: 18px;
+    background: rgba(14,14,22,.88); border: 1px solid var(--line); box-shadow: 0 10px 26px rgba(0,0,0,.4); position: relative; overflow: hidden; }
+  .mode::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c); box-shadow: 0 0 14px var(--c); }
+  .mode:active { transform: scale(.98); }
+  .mode .ic { width: 54px; height: 54px; border-radius: 15px; display: grid; place-items: center; font-size: 28px;
+    background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+  .mode b { display: block; font-size: 18px; font-weight: 1000; text-transform: uppercase; letter-spacing: .03em; }
+  .mode small { display: block; color: var(--dim); font-size: 12.5px; line-height: 1.3; margin-top: 2px; }
+  .mode .val { font-size: 12px; font-weight: 900; color: var(--c); white-space: nowrap; text-align: right; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin-top: 14px; }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 14px; background: rgba(14,14,22,.88); border: 1px solid var(--line); }
+  .seg button { min-height: 40px; padding: 0 14px; border-radius: 11px; font-weight: 900; font-size: 13px; color: var(--dim); }
+  .seg button.on { background: var(--acid); color: #0a0a10; }
+  .seg .lab { align-self: center; padding: 0 8px; font-size: 12px; font-weight: 800; color: var(--dim); }
+  .sub { min-height: 44px; min-width: 44px; padding: 10px 16px; border-radius: 14px; font-weight: 800; border: 1px solid var(--line); background: rgba(14,14,22,.88);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .count { text-align: center; color: #cfcde0; font-size: 13px; margin-top: 14px; letter-spacing: .04em; }
+  .cta { display: block; margin: 18px auto 0; min-width: 230px; padding: 16px 28px; border-radius: 17px; font-weight: 1000; font-size: 18px; letter-spacing: .05em;
+    text-transform: uppercase; color: #0a0a10; background: var(--acid); box-shadow: 0 6px 0 #6f9a17, 0 0 30px rgba(198,255,61,.3); }
+  .cta:active { transform: translateY(4px); box-shadow: 0 2px 0 #6f9a17; }
+  .muted { color: var(--dim); text-align: center; margin: 10px 0 0; font-size: 13px; }
+
+  .tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 10px; margin-top: 16px; }
+  .tile { position: relative; aspect-ratio: 1; border-radius: 16px; border: 1px solid var(--line); background: #0d0f1a center / cover; overflow: hidden; display: grid; place-items: center; padding: 0; }
+  .tile canvas { width: 58%; image-rendering: pixelated; opacity: .85; }
+  .tile.pic canvas { opacity: .5; }
+  .tile .num { position: absolute; left: 7px; top: 5px; font-size: 15px; font-weight: 1000; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
+  .tile .gi { position: absolute; right: 6px; top: 5px; font-size: 13px; }
+  .tile .st { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font-size: 12px; color: var(--gold); text-shadow: 0 1px 3px #000; letter-spacing: 1px; }
+  .tile.locked { opacity: .35; }
+  .tile.cur { border-color: var(--acid); box-shadow: 0 0 0 2px rgba(198,255,61,.3), 0 0 18px rgba(198,255,61,.25); }
+  .sgrid { display: grid; gap: 10px; margin-top: 14px; }
+  .scard { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "strip strip" "name state"; gap: 4px 10px; align-items: center; text-align: left;
+    border-radius: 18px; border: 1px solid var(--line); background: rgba(255,255,255,.035); padding: 12px 14px; }
+  .scard .strip { grid-area: strip; font-size: 28px; letter-spacing: 4px; white-space: nowrap; overflow: hidden; font-weight: 1000; color: var(--gold); }
+  .scard b { grid-area: name; font-size: 15px; font-weight: 1000; text-transform: uppercase; letter-spacing: .04em; }
+  .scard small { grid-area: state; color: var(--dim); font-size: 12px; }
+  .scard.cur { border-color: var(--acid); box-shadow: 0 0 0 2px rgba(198,255,61,.25); }
+  .scard.cur small { color: var(--acid); }
+  .scard.locked { opacity: .5; }
+
+  #modal { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; background: rgba(7,7,12,.6); padding: 16px; }
+  #modal.win { place-items: end center; background: linear-gradient(180deg, rgba(7,7,12,0) 35%, rgba(7,7,12,.75)); padding-bottom: calc(16px + var(--sb)); }
+  #modal.on { display: grid; }
+  .card { width: min(360px, 100%); border-radius: 24px; padding: 22px 20px 18px; background: var(--panel); border: 1px solid var(--line); text-align: center;
+    box-shadow: 0 24px 70px rgba(0,0,0,.6); animation: up .35s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes up { from { transform: translateY(30px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+  .card h3 { margin: 0; font-size: 26px; font-weight: 1000; text-transform: uppercase; text-wrap: balance; }
+  .card .pname { color: var(--acid); font-size: 14px; font-weight: 800; margin-top: 4px; }
+  .card .badge { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; background: var(--hot); font-weight: 900; font-size: 13px; }
+  .card .big { margin: 10px 0 4px; }
+  .card .big b { display: block; font-size: 52px; font-weight: 1000; line-height: 1; text-shadow: 4px 4px 0 var(--hot); }
+  .card .big small { color: var(--dim); font-size: 13px; font-weight: 800; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+  .chips span { font-size: 12.5px; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid var(--line); }
+  .stars { display: flex; justify-content: center; gap: 8px; margin: 12px 0 2px; font-size: 34px; }
+  .stars span { filter: grayscale(1); opacity: .25; }
+  .stars span.on { filter: none; opacity: 1; animation: pop .45s cubic-bezier(.2,1.7,.4,1) both; }
+  @keyframes pop { from { transform: scale(.2) rotate(-25deg); } to { transform: none; } }
+  .card .btns { display: grid; gap: 10px; margin-top: 16px; }
+  .card .btns > * { margin: 0 !important; width: 100%; }
+  .card .btns .cta { min-width: 0; padding: 14px; font-size: 17px; }
+  .card .share { border-color: rgba(61,226,255,.34); background: rgba(61,226,255,.1); }
+  .card .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card .pair .sub { padding: 11px 8px; }
+  .card p { color: var(--dim); margin: 8px 0 0; font-size: 14px; }
+  .card p.picname { color: var(--gold); font-weight: 800; }
+  .card p.gift { color: var(--acid); font-weight: 900; }
+  .card ul { text-align: left; padding: 0; margin: 12px 0 0; list-style: none; display: grid; gap: 8px; }
+  .card li { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: center; font-size: 13.5px; color: #d8d6e6; }
+  .card li i { font-style: normal; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.06); font-weight: 1000; font-size: 16px; }
+  #toast { position: fixed; left: 50%; top: calc(96px + var(--st)); transform: translateX(-50%); z-index: 15; max-width: calc(100vw - 24px);
+    padding: 8px 16px; border-radius: 18px; background: rgba(10,10,16,.92); border: 1px solid var(--line); font-size: 14px; font-weight: 900;
+    text-align: center; overflow-wrap: break-word; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .card, .stars span.on { animation: none; } .logo h1 { transform: none; } #gbarFill { transition: none; } }
 </style>
 </head>
 <body>
-<header class="game-topbar">
-  <a href="/games/" class="top-back" data-i18n-title="nav_games" data-i18n="nav_games">‹ Игры</a>
-  <div class="topbar-title" data-i18n="title">🔢 2048</div>
-  <button type="button" id="rulesBtn" class="top-icon-btn" data-i18n-title="rules_btn" aria-label="Info">i</button>
-</header>
+<canvas id="cv" data-i18n-aria="board" aria-label="board"></canvas>
 
-<div id="rulesModal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.74);align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px)">
-  <div style="max-width:380px;width:100%;background:#15151b;border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:20px;text-align:left">
-    <div style="font-size:19px;font-weight:800;margin-bottom:10px" data-i18n="rules_title">🔢 2048 — правила</div>
-    <div style="font-size:14px;line-height:1.6;color:#d8d8de" data-i18n="rules_body">Свайпай в 4 стороны. Одинаковые плитки при столкновении сливаются в одну (2+2=4). Собери плитку <b>2048</b>. Игра кончается, когда ходов нет.</div>
-    <button type="button" id="rulesOk" style="margin-top:16px;width:100%;padding:11px;border-radius:10px;border:none;background:var(--crimson,#e0102e);color:#fff;font-weight:700;cursor:pointer" data-i18n="rules_ok">Понятно 👍</button>
+<div id="hud">
+  <button class="hb" id="bPause" type="button" data-i18n-aria="pause" aria-label="pause">❚❚</button>
+  <div class="hmid">
+    <div id="score">0</div>
+    <div class="gbar"><i id="gbarFill"></i></div>
+    <div id="sub"></div>
   </div>
+  <div id="side"><div class="l" id="sideL" data-i18n="best">Рекорд</div><div class="v" id="best">0</div></div>
 </div>
-
-<div class="langbar" id="langbar">
-  <button type="button" data-lang="uk">УКР</button>
-  <button type="button" data-lang="ru">РУС</button>
-  <button type="button" data-lang="en">ENG</button>
-  <button type="button" data-lang="de">DEU</button>
+<div id="tools">
+  <button class="tb" id="bUndo" type="button" data-i18n-aria="b_undo" aria-label="undo">↶<span class="n">0</span></button>
+  <button class="tb" id="bHammer" type="button" data-i18n-aria="b_hammer" aria-label="hammer">🔨<span class="n">0</span></button>
+  <button class="tb" id="bSwap" type="button" data-i18n-aria="b_swap" aria-label="swap">⇄<span class="n">0</span></button>
 </div>
+<div id="toolTip"></div>
+<div id="toast" aria-live="polite"></div>
 
-<div class="bar">
-  <div class="score"><div class="l" data-i18n="score">Счёт</div><div class="v" id="score">0</div></div>
-  <button type="button" class="sec" onclick="newGame()" data-i18n="newbtn">↻ Новая</button>
-  <div class="score"><div class="l" data-i18n="best">Рекорд</div><div class="v" id="best">0</div></div>
-</div>
+<section class="screen on" id="home">
+  <div class="wrapc">
+    <div class="htop"><a class="back" href="/games/" data-i18n="back">‹ Игры</a>
+      <div class="langbar" id="langbar"><button type="button" data-lang="uk">УКР</button><button type="button" data-lang="ru">РУС</button><button type="button" data-lang="en">ENG</button><button type="button" data-lang="de">DEU</button></div></div>
+    <div class="logo">
+      <h1>2048</h1>
+      <p data-i18n="pitch">Сливай одинаковые плитки. Ломай камни, открывай картины, взрывай бомбы.</p>
+    </div>
+    <canvas id="homeTiles" aria-hidden="true"></canvas>
+    <div class="modes">
+      <button class="mode" id="mCamp" type="button" style="--c:var(--cyan)"><span class="ic">🗺️</span><span><b data-i18n="m_camp">Кампания</b><small data-i18n="m_camp_d"></small></span><span class="val" id="mCampV"></span></button>
+      <button class="mode" id="mClassic" type="button" style="--c:var(--acid)"><span class="ic">🔢</span><span><b data-i18n="m_classic">Классика</b><small data-i18n="m_classic_d"></small></span><span class="val" id="mClassicV"></span></button>
+      <button class="mode" id="mDaily" type="button" style="--c:var(--gold)"><span class="ic">📅</span><span><b data-i18n="m_daily">Забег дня</b><small data-i18n="m_daily_d"></small></span><span class="val" id="mDailyV"></span></button>
+    </div>
+    <div class="opts">
+      <div class="seg" id="size" role="group" data-i18n-aria="size" aria-label="size">
+        <span class="lab" data-i18n="size_lab">Классика:</span><button type="button" data-n="4">4×4</button><button type="button" data-n="5">5×5</button><button type="button" data-n="6">6×6</button>
+      </div>
+    </div>
+    <div class="opts">
+      <button class="sub" id="bThemes" type="button">🎨 <span data-i18n="themes">Темы</span></button>
+      <button class="sub" id="bHow" type="button" data-i18n-aria="how" aria-label="how">?</button>
+    </div>
+    <div class="count" id="homeBoost"></div>
+  </div>
+</section>
 
-<div class="board" id="board"></div>
-<div class="hint" data-i18n="hint">Свайпай в 4 стороны. Собери 2048! (на компе — стрелки)</div>
-<a class="backlink" href="/games/" data-i18n="all_games">← Все игры</a>
+<section class="screen" id="levels">
+  <div class="wrapc">
+    <div class="top"><button class="hb" id="bLvBack" type="button" data-i18n-aria="back_menu" aria-label="back">‹</button><h2 data-i18n="levels">Уровни</h2></div>
+    <p class="muted" data-i18n="levels_hint"></p>
+    <div class="tgrid" id="lvGrid"></div>
+  </div>
+</section>
+
+<section class="screen" id="themes">
+  <div class="wrapc">
+    <div class="top"><button class="hb" id="bThBack" type="button" data-i18n-aria="back_menu" aria-label="back">‹</button><h2 data-i18n="themes">Темы</h2></div>
+    <p class="muted" id="thCount"></p>
+    <div class="sgrid" id="thGrid"></div>
+  </div>
+</section>
+
+<div id="modal"><div class="card" id="mCard"></div></div>
 
 <script src="/games/static/ui.js"></script>
-<script src="/games/static/arcade_fx.js"></script>
 <script src="/games/static/sfx.js"></script>
+<script src="/games/static/arcade_fx.js"></script>
+<script src="/games/static/g2048/engine.js"></script>
+<script src="/games/static/g2048/levels.js"></script>
 <script>
-const UI = {
-  uk: {
-    page_title: "Lobby.gg — 2048",
-    rules_btn: "Правила",
-    rules_title: "🔢 2048 — правила",
-    rules_body: "Свайпай у 4 боки. Однакові плитки при зіткненні зливаються в одну (2+2=4). Збери плитку <b>2048</b>. Гра закінчується, коли ходів немає.",
-    rules_ok: "Зрозуміло 👍",
-    nav_games: "‹ Ігри",
-    title: "🔢 2048",
-    score: "Рахунок",
-    best: "Рекорд",
-    newbtn: "↻ Нова",
-    hint: "Свайпай у 4 боки. Збери 2048! (на пк — стрілки)",
-    all_games: "← Усі ігри",
-    win_title: "🎉 2048 зібрано!",
-    win_sub: "Чудова партія!",
-    max_tile_lbl: "Макс. плитка"
-  },
-  ru: {
-    page_title: "Lobby.gg — 2048",
-    rules_btn: "Правила",
-    rules_title: "🔢 2048 — правила",
-    rules_body: "Свайпай в 4 стороны. Одинаковые плитки при столкновении сливаются в одну (2+2=4). Собери плитку <b>2048</b>. Игра кончается, когда ходов нет.",
-    rules_ok: "Понятно 👍",
-    nav_games: "‹ Игры",
-    title: "🔢 2048",
-    score: "Счёт",
-    best: "Рекорд",
-    newbtn: "↻ Новая",
-    hint: "Свайпай в 4 стороны. Собери 2048! (на компе — стрелки)",
-    all_games: "← Все игры",
-    win_title: "🎉 2048 собрано!",
-    win_sub: "Отличная партия!",
-    max_tile_lbl: "Макс. плитка"
-  },
-  en: {
-    page_title: "Lobby.gg — 2048",
-    rules_btn: "Rules",
-    rules_title: "🔢 2048 — rules",
-    rules_body: "Swipe in 4 directions. Matching tiles merge on contact (2+2=4). Reach the <b>2048</b> tile. Game ends when there are no moves left.",
-    rules_ok: "Got it 👍",
-    nav_games: "‹ Games",
-    title: "🔢 2048",
-    score: "Score",
-    best: "Best",
-    newbtn: "↻ New",
-    hint: "Swipe in 4 directions. Reach 2048! (on PC — arrow keys)",
-    all_games: "← All games",
-    win_title: "🎉 2048 reached!",
-    win_sub: "Awesome run!",
-    max_tile_lbl: "Top tile"
-  },
-  de: {
-    page_title: "Lobby.gg — 2048",
-    rules_btn: "Regeln",
-    rules_title: "🔢 2048 — Regeln",
-    rules_body: "Wische in 4 Richtungen. Gleiche Kacheln verschmelzen bei Berührung (2+2=4). Erreiche die Kachel <b>2048</b>. Das Spiel endet, wenn keine Züge mehr möglich sind.",
-    rules_ok: "Verstanden 👍",
-    nav_games: "‹ Spiele",
-    title: "🔢 2048",
-    score: "Punkte",
-    best: "Rekord",
-    newbtn: "↻ Neu",
-    hint: "Wische in 4 Richtungen. Erreiche 2048! (auf PC — Pfeiltasten)",
-    all_games: "← Alle Spiele",
-    win_title: "🎉 2048 geschafft!",
-    win_sub: "Starke Runde!",
-    max_tile_lbl: "Höchste Kachel"
-  }
-};
-
-let LANG = localStorage.getItem('jg_lang');
-if (!UI[LANG]) LANG = 'ru';
-function t(k) { const v = UI[LANG] && UI[LANG][k]; return v !== undefined ? v : (UI.ru[k] || k); }
-
-function applyUI() {
-  document.documentElement.lang = LANG;
-  document.querySelectorAll('[data-i18n]').forEach(el => {
-    const v = t(el.dataset.i18n);
-    if (typeof v !== 'string') return;
-    if (el.dataset.i18n === 'rules_body') el.innerHTML = v;
-    else if (el.tagName.toLowerCase() === 'title') document.title = v;
-    else el.textContent = v;
-  });
-  document.querySelectorAll('[data-i18n-title]').forEach(el => {
-    const v = t(el.dataset.i18nTitle);
-    if (typeof v === 'string') el.title = v;
-  });
-  document.querySelectorAll('#langbar button').forEach(b => b.classList.toggle('active', b.dataset.lang === LANG));
-  if (window.ArcadeFX) ArcadeFX.refreshI18n(LANG);
-}
-
-document.getElementById('langbar').addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  LANG = b.dataset.lang;
-  localStorage.setItem('jg_lang', LANG);
-  applyUI();
-});
-document.getElementById('rulesBtn').onclick = () => document.getElementById('rulesModal').style.display = 'flex';
-document.getElementById('rulesOk').onclick = () => document.getElementById('rulesModal').style.display = 'none';
-
-const N = 4;
-const PALETTE = {
-  2:    { bg: 'linear-gradient(155deg,#2b3040,#1c202c)', color: '#e2e8f0', border: 'rgba(148,163,184,.25)', glow: 'none' },
-  4:    { bg: 'linear-gradient(155deg,#384157,#262d3d)', color: '#f8fafc', border: 'rgba(148,163,184,.36)', glow: 'none' },
-  8:    { bg: 'linear-gradient(155deg,#f59e0b,#b45309)', color: '#fff',    border: 'rgba(253,224,71,.4)',  glow: '0 4px 14px rgba(245,158,11,.28)' },
-  16:   { bg: 'linear-gradient(155deg,#fb923c,#c2410c)', color: '#fff',    border: 'rgba(254,215,170,.4)', glow: '0 4px 16px rgba(249,115,22,.32)' },
-  32:   { bg: 'linear-gradient(155deg,#fb7185,#e11d48)', color: '#fff',    border: 'rgba(254,205,211,.4)', glow: '0 4px 18px rgba(244,63,94,.36)' },
-  64:   { bg: 'linear-gradient(155deg,#ff2238,#9f1239)', color: '#fff',    border: 'rgba(255,138,151,.5)', glow: '0 0 20px rgba(255,34,56,.45)' },
-  128:  { bg: 'linear-gradient(155deg,#facc15,#ca8a04)', color: '#111827', border: 'rgba(254,240,138,.8)', glow: '0 0 22px rgba(250,204,21,.52)' },
-  256:  { bg: 'linear-gradient(155deg,#34d399,#059669)', color: '#fff',    border: 'rgba(167,243,208,.7)', glow: '0 0 24px rgba(16,185,129,.55)' },
-  512:  { bg: 'linear-gradient(155deg,#38bdf8,#0284c7)', color: '#fff',    border: 'rgba(186,230,253,.7)', glow: '0 0 26px rgba(56,189,248,.58)' },
-  1024: { bg: 'linear-gradient(155deg,#a78bfa,#6d28d9)', color: '#fff',    border: 'rgba(221,214,254,.8)', glow: '0 0 28px rgba(139,92,246,.62)' },
-  2048: { bg: 'linear-gradient(145deg,#fde047,#f97316,#ef4444)', color: '#fff', border: 'rgba(255,255,255,.9)', glow: '0 0 34px rgba(250,204,21,.8)' },
-  4096: { bg: 'linear-gradient(145deg,#f472b6,#9333ea,#3b82f6)', color: '#fff', border: 'rgba(255,255,255,.9)', glow: '0 0 36px rgba(236,72,153,.8)' }
-};
-
-let grid = [];
-let tileNodes = new Map();
-let dyingTimer = 0;
-let pendingMergeFinalizer = null;
-let nextId = 1;
-let score = 0, best = +(localStorage.getItem('jg_best_2048') || localStorage.getItem('g2048_best') || 0), runStartBest = best;
-let size = 340, gap = 8, cell = 75, won = false, over = false;
-
-document.getElementById('best').textContent = best;
-
-function tileXY(x, y) {
-  return { px: gap + x * (cell + gap), py: gap + y * (cell + gap) };
-}
-
-function styleTileNode(el, tile, animClass) {
-  const p = PALETTE[tile.val] || PALETTE[4096];
-  const inner = el.firstElementChild;
-  el.style.width = cell + 'px';
-  el.style.height = cell + 'px';
-  const pos = tileXY(tile.x, tile.y);
-  el.style.transform = `translate3d(${pos.px}px, ${pos.py}px, 0)`;
-  inner.style.background = p.bg;
-  inner.style.color = p.color;
-  inner.style.borderColor = p.border;
-  inner.style.boxShadow = `inset 0 2px 2px rgba(255,255,255,.22),inset 0 -3px 6px rgba(0,0,0,.28)${p.glow !== 'none' ? ', ' + p.glow : ''}`;
-  inner.style.fontSize = (tile.val < 100 ? cell * 0.43 : tile.val < 1000 ? cell * 0.34 : cell * 0.27) + 'px';
-  inner.textContent = tile.val;
-  el.className = 'tile' + (animClass ? ' ' + animClass : '');
-}
-
-function createTileNode(tile, animClass) {
-  const el = document.createElement('div');
-  const inner = document.createElement('div');
-  inner.className = 'tile-inner';
-  el.appendChild(inner);
-  styleTileNode(el, tile, animClass);
-  document.getElementById('board').appendChild(el);
-  tileNodes.set(tile.id, el);
-  return el;
-}
-
-function clearAllTileDOM() {
-  clearTimeout(dyingTimer);
-  dyingTimer = 0;
-  pendingMergeFinalizer = null;
-  tileNodes.clear();
-  const b = document.getElementById('board');
-  b.querySelectorAll('.tile').forEach(e => e.remove());
-}
-
-function layout() {
-  const b = document.getElementById('board');
-  const W = Math.min(window.innerWidth - 24, 400, window.innerHeight * 0.56);
-  size = Math.max(220, Math.floor(W));
-  cell = Math.floor((size - gap * (N + 1)) / N);
-  size = gap * (N + 1) + cell * N;
-  b.style.width = size + 'px';
-  b.style.height = size + 'px';
-  b.querySelectorAll('.cellbg').forEach(e => e.remove());
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const c = document.createElement('div');
-      c.className = 'cellbg';
-      const pos = tileXY(x, y);
-      c.style.width = cell + 'px';
-      c.style.height = cell + 'px';
-      c.style.transform = `translate3d(${pos.px}px, ${pos.py}px, 0)`;
-      b.appendChild(c);
-    }
-  }
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const tile = grid[y] && grid[y][x];
-      if (!tile) continue;
-      const el = tileNodes.get(tile.id);
-      if (el) styleTileNode(el, tile, '');
-    }
-  }
-}
-
-function newGame() {
-  if (window.ArcadeFX) ArcadeFX.hideGameOver();
-  clearAllTileDOM();
-  grid = Array.from({ length: N }, () => Array(N).fill(null));
-  score = 0;
-  won = false;
-  over = false;
-  runStartBest = best;
-  document.getElementById('score').textContent = '0';
-  spawnTile();
-  spawnTile();
-}
-
-function spawnTile() {
-  const empty = [];
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!grid[y][x]) empty.push([x, y]);
-  if (!empty.length) return null;
-  const [x, y] = empty[Math.floor(Math.random() * empty.length)];
-  const tile = { id: nextId++, val: Math.random() < 0.9 ? 2 : 4, x, y };
-  grid[y][x] = tile;
-  createTileNode(tile, 'new');
-  return tile;
-}
-
-function cleanupDying() {
-  clearTimeout(dyingTimer);
-  dyingTimer = 0;
-  if (pendingMergeFinalizer) {
-    const fn = pendingMergeFinalizer;
-    pendingMergeFinalizer = null;
-    fn();
-  }
-  const b = document.getElementById('board');
-  b.querySelectorAll('.tile.dying').forEach(el => el.remove());
-}
-
-function move(dir) {
-  if (over) return;
-  cleanupDying();
-
-  const vectors = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
-  const vec = vectors[dir];
-  if (!vec) return;
-
-  const xs = dir === 'right' ? [3, 2, 1, 0] : [0, 1, 2, 3];
-  const ys = dir === 'down' ? [3, 2, 1, 0] : [0, 1, 2, 3];
-
-  let moved = false;
-  let addScore = 0;
-  const mergedEvents = [];
-  const dyingNodes = [];
-
-  const nextGrid = Array.from({ length: N }, () => Array(N).fill(null));
-
-  if (vec[0] !== 0) {
-    // Horizontal move
-    for (const y of ys) {
-      const line = [];
-      for (const x of xs) if (grid[y][x]) line.push(grid[y][x]);
-      let slotIdx = 0;
-      for (let i = 0; i < line.length; ) {
-        const tx = xs[slotIdx];
-        const a = line[i];
-        const b = i + 1 < line.length ? line[i + 1] : null;
-        if (b && a.val === b.val) {
-          const newVal = a.val * 2;
-          addScore += newVal;
-          if (newVal === 2048) won = true;
-          a.x = tx; a.y = y;
-          b.x = tx; b.y = y;
-          const elA = tileNodes.get(a.id);
-          const elB = tileNodes.get(b.id);
-          const pos = tileXY(tx, y);
-          [elA, elB].forEach(el => {
-            if (!el) return;
-            el.style.zIndex = '1';
-            el.classList.add('dying');
-            el.style.transform = `translate3d(${pos.px}px, ${pos.py}px, 0)`;
-            dyingNodes.push(el);
-          });
-          tileNodes.delete(a.id);
-          tileNodes.delete(b.id);
-
-          const mTile = { id: nextId++, val: newVal, x: tx, y };
-          nextGrid[y][tx] = mTile;
-          mergedEvents.push(mTile);
-          moved = true;
-          i += 2;
-        } else {
-          if (a.x !== tx || a.y !== y) moved = true;
-          a.x = tx; a.y = y;
-          nextGrid[y][tx] = a;
-          const elA = tileNodes.get(a.id);
-          if (elA) {
-            elA.classList.remove('new', 'merged');
-            const pos = tileXY(tx, y);
-            elA.style.transform = `translate3d(${pos.px}px, ${pos.py}px, 0)`;
-          }
-          i += 1;
-        }
-        slotIdx++;
-      }
-    }
-  } else {
-    // Vertical move
-    for (const x of xs) {
-      const line = [];
-      for (const y of ys) if (grid[y][x]) line.push(grid[y][x]);
-      let slotIdx = 0;
-      for (let i = 0; i < line.length; ) {
-        const ty = ys[slotIdx];
-        const a = line[i];
-        const b = i + 1 < line.length ? line[i + 1] : null;
-        if (b && a.val === b.val) {
-          const newVal = a.val * 2;
-          addScore += newVal;
-          if (newVal === 2048) won = true;
-          a.x = x; a.y = ty;
-          b.x = x; b.y = ty;
-          const elA = tileNodes.get(a.id);
-          const elB = tileNodes.get(b.id);
-          const pos = tileXY(x, ty);
-          [elA, elB].forEach(el => {
-            if (!el) return;
-            el.style.zIndex = '1';
-            el.classList.add('dying');
-            el.style.transform = `translate3d(${pos.px}px, ${pos.py}px, 0)`;
-            dyingNodes.push(el);
-          });
-          tileNodes.delete(a.id);
-          tileNodes.delete(b.id);
-
-          const mTile = { id: nextId++, val: newVal, x, y: ty };
-          nextGrid[ty][x] = mTile;
-          mergedEvents.push(mTile);
-          moved = true;
-          i += 2;
-        } else {
-          if (a.x !== x || a.y !== ty) moved = true;
-          a.x = x; a.y = ty;
-          nextGrid[ty][x] = a;
-          const elA = tileNodes.get(a.id);
-          if (elA) {
-            elA.classList.remove('new', 'merged');
-            const pos = tileXY(x, ty);
-            elA.style.transform = `translate3d(${pos.px}px, ${pos.py}px, 0)`;
-          }
-          i += 1;
-        }
-        slotIdx++;
-      }
-    }
-  }
-
-  if (!moved) return;
-  grid = nextGrid;
-  score += addScore;
-
-  // Create merged tile DOM elements with pop animation and FX
-  const boardRect = document.getElementById('board').getBoundingClientRect();
-  const delayMs = (window.ArcadeFX && ArcadeFX.reducedMotion()) ? 0 : 135;
-  const finishMerge = () => {
-    pendingMergeFinalizer = null;
-    dyingNodes.forEach(el => el.remove());
-    mergedEvents.forEach(mt => {
-      if (grid[mt.y][mt.x] === mt && !tileNodes.has(mt.id)) {
-        createTileNode(mt, 'merged');
-      }
-    });
+  const UI = {
+    ru: { page_title: "2048 — Lobby.gg", back: "‹ Игры", pitch: "Сливай одинаковые плитки. Ломай камни, открывай картины, взрывай бомбы.",
+      m_camp: "Кампания", m_camp_d: "40 уровней: камни, бомбы, джокеры и спрятанные картины. Лимит ходов.",
+      m_classic: "Классика", m_classic_d: "Без конца, до 2048 и дальше. Две отмены хода на партию.",
+      m_daily: "Забег дня", m_daily_d: "100 ходов, у всех одинаковые плитки. Сколько наберёшь?",
+      size: "Размер поля", size_lab: "Классика:", themes: "Темы", how: "Как играть", levels: "Уровни",
+      levels_hint: "🎯 собери плитку · 🧱 разбей камни · 🖼️ открой картину · ⭐ набери очки. Меньше ходов — больше звёзд.",
+      best: "Рекорд", moves: "Ходы", best_n: "Рекорд {n}", daily_new: "Новый!", mode_classic: "Классика", mode_daily: "Забег дня",
+      lvl_short: "Ур. {n}", lvl_long: "Уровень {n}", locked: "Сначала пройди предыдущий", combo: "КОМБО ×{n}", got2048: "🏆 2048! Играем дальше",
+      goal_tile: "собери {n}", goal_stones: "камни {a}/{b}", goal_reveal: "картина {a}/{b}", goal_score: "{a}/{b}",
+      g_tile: "Собери плитку", g_stones: "Разбей камни", g_reveal: "Открой картину", g_score: "Набери очки",
+      tip_hammer: "🔨 Тапни плитку — она разлетится", tip_swap: "⇄ Тапни две плитки — поменяются местами",
+      b_undo: "Отмена хода", b_hammer: "Молот", b_swap: "Обмен",
+      th_neon: "Неон", th_street: "Улица", th_zoo: "Эволюция", th_space: "Космос", th_sweets: "Сладости", th_on: "Выбрана", th_pick: "Выбрать",
+      th_need: "Нужно ещё ⭐ {n} в кампании", stars_total: "Звёзд в кампании: ⭐ {n}", daily_gift: "🎁 +1 отмена хода за забег дня",
+      max_tile: "Плитка", merges: "Слияний", win: "Готово!", moves_used: "Ходов: {n} · на ⭐⭐⭐ нужно ≤ {p}", gift: "🎁 Бонус: +1 «{b}»",
+      pic_wave: "«Большая волна в Канагаве» — Хокусай", pic_mona: "«Мона Лиза» — Леонардо да Винчи", pic_bluemarble: "Земля с «Аполлона-17» — NASA",
+      pic_scream: "«Крик» — Эдвард Мунк", pic_redfuji: "«Красная Фудзи» — Хокусай", pic_starry: "«Звёздная ночь» — Ван Гог",
+      pic_saturn: "Сатурн с «Кассини» — NASA", pic_vangogh: "«Автопортрет» — Ван Гог",
+      next: "Дальше", retry: "Ещё раз", again: "↻ Ещё раз", menu: "Меню", share: "Поделиться",
+      out_moves: "Ходы кончились", stuck: "Ходов нет!", new_record: "Новый рекорд!",
+      paused: "Пауза", resume: "Продолжить", pause: "Пауза", board: "Поле", back_menu: "В меню",
+      how_title: "Как играть", how_1: "Свайп или стрелки — все плитки едут. Две одинаковые сливаются в одну, вдвое больше.",
+      how_stone: "Камень не двигается. Слияние рядом с ним — трещина, второе — камень разбит.",
+      how_joker: "Джокер сливается с любой плиткой и удваивает её.", how_bomb: "Бомба взрывается о любую плитку и сносит всё вокруг 3×3.",
+      how_reveal: "Каждое слияние открывает клетку картины под полем.", how_boost: "Отмена, молот и обмен — бустеры. Ещё один даётся за ⭐⭐⭐.", ok: "Понятно",
+      share_camp: "🔢 2048 — Lobby.gg\nУровень {n} пройден за {m} ходов {stars}", share_daily: "🔢 2048 — забег дня {d}\n{s} очков за 100 ходов · плитка {t}",
+      share_classic: "🔢 2048 — Lobby.gg\n{s} очков · плитка {t} · поле {n}×{n}" },
+    uk: { page_title: "2048 — Lobby.gg", back: "‹ Ігри", pitch: "Зливай однакові плитки. Розбивай камені, відкривай картини, підривай бомби.",
+      m_camp: "Кампанія", m_camp_d: "40 рівнів: камені, бомби, джокери і сховані картини. Ліміт ходів.",
+      m_classic: "Класика", m_classic_d: "Без кінця, до 2048 і далі. Два скасування ходу на партію.",
+      m_daily: "Забіг дня", m_daily_d: "100 ходів, у всіх однакові плитки. Скільки набереш?",
+      size: "Розмір поля", size_lab: "Класика:", themes: "Теми", how: "Як грати", levels: "Рівні",
+      levels_hint: "🎯 збери плитку · 🧱 розбий камені · 🖼️ відкрий картину · ⭐ набери очки. Менше ходів — більше зірок.",
+      best: "Рекорд", moves: "Ходи", best_n: "Рекорд {n}", daily_new: "Новий!", mode_classic: "Класика", mode_daily: "Забіг дня",
+      lvl_short: "Рів. {n}", lvl_long: "Рівень {n}", locked: "Спершу пройди попередній", combo: "КОМБО ×{n}", got2048: "🏆 2048! Граємо далі",
+      goal_tile: "збери {n}", goal_stones: "камені {a}/{b}", goal_reveal: "картина {a}/{b}", goal_score: "{a}/{b}",
+      g_tile: "Збери плитку", g_stones: "Розбий камені", g_reveal: "Відкрий картину", g_score: "Набери очки",
+      tip_hammer: "🔨 Тапни плитку — вона розлетиться", tip_swap: "⇄ Тапни дві плитки — поміняються місцями",
+      b_undo: "Скасувати хід", b_hammer: "Молот", b_swap: "Обмін",
+      th_neon: "Неон", th_street: "Вулиця", th_zoo: "Еволюція", th_space: "Космос", th_sweets: "Солодощі", th_on: "Вибрано", th_pick: "Вибрати",
+      th_need: "Потрібно ще ⭐ {n} у кампанії", stars_total: "Зірок у кампанії: ⭐ {n}", daily_gift: "🎁 +1 скасування ходу за забіг дня",
+      max_tile: "Плитка", merges: "Злиттів", win: "Готово!", moves_used: "Ходів: {n} · на ⭐⭐⭐ треба ≤ {p}", gift: "🎁 Бонус: +1 «{b}»",
+      pic_wave: "«Велика хвиля в Канаґаві» — Хокусай", pic_mona: "«Мона Ліза» — Леонардо да Вінчі", pic_bluemarble: "Земля з «Аполлона-17» — NASA",
+      pic_scream: "«Крик» — Едвард Мунк", pic_redfuji: "«Червона Фудзі» — Хокусай", pic_starry: "«Зоряна ніч» — Ван Гог",
+      pic_saturn: "Сатурн з «Кассіні» — NASA", pic_vangogh: "«Автопортрет» — Ван Гог",
+      next: "Далі", retry: "Ще раз", again: "↻ Ще раз", menu: "Меню", share: "Поділитися",
+      out_moves: "Ходи скінчилися", stuck: "Ходів немає!", new_record: "Новий рекорд!",
+      paused: "Пауза", resume: "Продовжити", pause: "Пауза", board: "Поле", back_menu: "До меню",
+      how_title: "Як грати", how_1: "Свайп або стрілки — усі плитки їдуть. Дві однакові зливаються в одну, вдвічі більшу.",
+      how_stone: "Камінь не рухається. Злиття поруч — тріщина, друге — камінь розбито.",
+      how_joker: "Джокер зливається з будь-якою плиткою і подвоює її.", how_bomb: "Бомба вибухає об будь-яку плитку і зносить усе довкола 3×3.",
+      how_reveal: "Кожне злиття відкриває клітинку картини під полем.", how_boost: "Скасування, молот і обмін — бустери. Ще один дають за ⭐⭐⭐.", ok: "Зрозуміло",
+      share_camp: "🔢 2048 — Lobby.gg\nРівень {n} пройдено за {m} ходів {stars}", share_daily: "🔢 2048 — забіг дня {d}\n{s} очок за 100 ходів · плитка {t}",
+      share_classic: "🔢 2048 — Lobby.gg\n{s} очок · плитка {t} · поле {n}×{n}" },
+    en: { page_title: "2048 — Lobby.gg", back: "‹ Games", pitch: "Merge matching tiles. Break rocks, uncover paintings, blow up bombs.",
+      m_camp: "Campaign", m_camp_d: "40 levels: rocks, bombs, jokers and hidden paintings. Limited moves.",
+      m_classic: "Classic", m_classic_d: "Endless, to 2048 and beyond. Two undos per game.",
+      m_daily: "Daily run", m_daily_d: "100 moves, same tiles for everyone. How high can you go?",
+      size: "Board size", size_lab: "Classic:", themes: "Themes", how: "How to play", levels: "Levels",
+      levels_hint: "🎯 make a tile · 🧱 break rocks · 🖼️ uncover a painting · ⭐ reach a score. Fewer moves — more stars.",
+      best: "Best", moves: "Moves", best_n: "Best {n}", daily_new: "New!", mode_classic: "Classic", mode_daily: "Daily run",
+      lvl_short: "Lv. {n}", lvl_long: "Level {n}", locked: "Clear the previous level first", combo: "COMBO ×{n}", got2048: "🏆 2048! Keep going",
+      goal_tile: "make {n}", goal_stones: "rocks {a}/{b}", goal_reveal: "painting {a}/{b}", goal_score: "{a}/{b}",
+      g_tile: "Make the tile", g_stones: "Break the rocks", g_reveal: "Uncover the painting", g_score: "Reach the score",
+      tip_hammer: "🔨 Tap a tile to smash it", tip_swap: "⇄ Tap two tiles to swap them",
+      b_undo: "Undo", b_hammer: "Hammer", b_swap: "Swap",
+      th_neon: "Neon", th_street: "Street", th_zoo: "Evolution", th_space: "Space", th_sweets: "Sweets", th_on: "Selected", th_pick: "Select",
+      th_need: "⭐ {n} more campaign stars needed", stars_total: "Campaign stars: ⭐ {n}", daily_gift: "🎁 +1 undo for the daily run",
+      max_tile: "Tile", merges: "Merges", win: "Done!", moves_used: "Moves: {n} · ⭐⭐⭐ needs ≤ {p}", gift: "🎁 Bonus: +1 “{b}”",
+      pic_wave: "“The Great Wave off Kanagawa” — Hokusai", pic_mona: "“Mona Lisa” — Leonardo da Vinci", pic_bluemarble: "Earth from Apollo 17 — NASA",
+      pic_scream: "“The Scream” — Edvard Munch", pic_redfuji: "“Red Fuji” — Hokusai", pic_starry: "“The Starry Night” — Van Gogh",
+      pic_saturn: "Saturn from Cassini — NASA", pic_vangogh: "“Self-Portrait” — Van Gogh",
+      next: "Next", retry: "Retry", again: "↻ Play again", menu: "Menu", share: "Share",
+      out_moves: "Out of moves", stuck: "No moves left!", new_record: "New record!",
+      paused: "Paused", resume: "Resume", pause: "Pause", board: "Board", back_menu: "Back to menu",
+      how_title: "How to play", how_1: "Swipe or use the arrows — all tiles slide. Two equal tiles merge into one, twice as big.",
+      how_stone: "Rocks don't move. A merge next to one cracks it, a second one breaks it.",
+      how_joker: "The joker merges with any tile and doubles it.", how_bomb: "A bomb explodes on any tile and clears everything around it in 3×3.",
+      how_reveal: "Every merge uncovers one cell of the painting under the board.", how_boost: "Undo, hammer and swap are boosters. You get one more for ⭐⭐⭐.", ok: "Got it",
+      share_camp: "🔢 2048 — Lobby.gg\nLevel {n} cleared in {m} moves {stars}", share_daily: "🔢 2048 — daily run {d}\n{s} points in 100 moves · tile {t}",
+      share_classic: "🔢 2048 — Lobby.gg\n{s} points · tile {t} · {n}×{n} board" },
+    de: { page_title: "2048 — Lobby.gg", back: "‹ Spiele", pitch: "Verschmilz gleiche Kacheln. Knack Felsen, deck Gemälde auf, zünde Bomben.",
+      m_camp: "Kampagne", m_camp_d: "40 Level: Felsen, Bomben, Joker und versteckte Gemälde. Begrenzte Züge.",
+      m_classic: "Klassik", m_classic_d: "Endlos, bis 2048 und weiter. Zweimal Rückgängig pro Spiel.",
+      m_daily: "Tageslauf", m_daily_d: "100 Züge, gleiche Kacheln für alle. Wie weit kommst du?",
+      size: "Feldgröße", size_lab: "Klassik:", themes: "Themen", how: "So geht's", levels: "Level",
+      levels_hint: "🎯 Kachel bauen · 🧱 Felsen knacken · 🖼️ Gemälde aufdecken · ⭐ Punkte holen. Weniger Züge — mehr Sterne.",
+      best: "Rekord", moves: "Züge", best_n: "Rekord {n}", daily_new: "Neu!", mode_classic: "Klassik", mode_daily: "Tageslauf",
+      lvl_short: "Lv. {n}", lvl_long: "Level {n}", locked: "Erst das vorige Level schaffen", combo: "COMBO ×{n}", got2048: "🏆 2048! Weiter geht's",
+      goal_tile: "bau {n}", goal_stones: "Felsen {a}/{b}", goal_reveal: "Gemälde {a}/{b}", goal_score: "{a}/{b}",
+      g_tile: "Bau die Kachel", g_stones: "Knack die Felsen", g_reveal: "Deck das Gemälde auf", g_score: "Hol die Punkte",
+      tip_hammer: "🔨 Tippe eine Kachel an, um sie zu zerschlagen", tip_swap: "⇄ Tippe zwei Kacheln an, um sie zu tauschen",
+      b_undo: "Rückgängig", b_hammer: "Hammer", b_swap: "Tauschen",
+      th_neon: "Neon", th_street: "Street", th_zoo: "Evolution", th_space: "Weltall", th_sweets: "Süßes", th_on: "Gewählt", th_pick: "Wählen",
+      th_need: "Noch ⭐ {n} Kampagnensterne nötig", stars_total: "Kampagnensterne: ⭐ {n}", daily_gift: "🎁 +1 Rückgängig für den Tageslauf",
+      max_tile: "Kachel", merges: "Fusionen", win: "Geschafft!", moves_used: "Züge: {n} · für ⭐⭐⭐ ≤ {p}", gift: "🎁 Bonus: +1 „{b}“",
+      pic_wave: "„Die große Welle vor Kanagawa“ — Hokusai", pic_mona: "„Mona Lisa“ — Leonardo da Vinci", pic_bluemarble: "Die Erde von Apollo 17 — NASA",
+      pic_scream: "„Der Schrei“ — Edvard Munch", pic_redfuji: "„Roter Fuji“ — Hokusai", pic_starry: "„Die Sternennacht“ — Van Gogh",
+      pic_saturn: "Saturn von Cassini — NASA", pic_vangogh: "„Selbstbildnis“ — Van Gogh",
+      next: "Weiter", retry: "Nochmal", again: "↻ Nochmal", menu: "Menü", share: "Teilen",
+      out_moves: "Keine Züge mehr", stuck: "Kein Zug möglich!", new_record: "Neuer Rekord!",
+      paused: "Pause", resume: "Weiter", pause: "Pause", board: "Spielfeld", back_menu: "Zum Menü",
+      how_title: "So geht's", how_1: "Wischen oder Pfeile — alle Kacheln rutschen. Zwei gleiche verschmelzen zu einer doppelt so großen.",
+      how_stone: "Felsen bewegen sich nicht. Eine Fusion daneben macht einen Riss, die zweite knackt ihn.",
+      how_joker: "Der Joker verschmilzt mit jeder Kachel und verdoppelt sie.", how_bomb: "Eine Bombe explodiert an jeder Kachel und räumt alles im 3×3 ab.",
+      how_reveal: "Jede Fusion deckt ein Feld des Gemäldes unter dem Brett auf.", how_boost: "Rückgängig, Hammer und Tauschen sind Booster. Für ⭐⭐⭐ gibt's einen dazu.", ok: "Verstanden",
+      share_camp: "🔢 2048 — Lobby.gg\nLevel {n} in {m} Zügen geschafft {stars}", share_daily: "🔢 2048 — Tageslauf {d}\n{s} Punkte in 100 Zügen · Kachel {t}",
+      share_classic: "🔢 2048 — Lobby.gg\n{s} Punkte · Kachel {t} · Feld {n}×{n}" },
   };
-  if (delayMs === 0) {
-    finishMerge();
-  } else {
-    pendingMergeFinalizer = finishMerge;
-    dyingTimer = setTimeout(finishMerge, delayMs);
-  }
-
-  if (mergedEvents.length && window.ArcadeFX) {
-    ArcadeFX.vibrate(8);
-    if (window.LobbyUI) LobbyUI.sound('click');
-    mergedEvents.forEach(mt => {
-      const pos = tileXY(mt.x, mt.y);
-      const vx = boardRect.left + pos.px + cell * 0.5;
-      const vy = boardRect.top + pos.py + cell * 0.5;
-      ArcadeFX.floatText(vx, vy - 10, '+' + mt.val, {
-        color: mt.val >= 128 ? '#fde047' : '#bae6fd',
-        size: mt.val >= 256 ? 18 : 15
-      });
-      if (mt.val >= 64) {
-        ArcadeFX.burst(vx, vy, {
-          count: mt.val >= 512 ? 22 : 14,
-          speed: 190,
-          colors: ['#fde047', '#fb923c', '#ff2238', '#ffffff'],
-          shape: 'spark'
-        });
-      }
-    });
-  } else if (window.LobbyUI) {
-    LobbyUI.sound('move');
-  }
-
-  document.getElementById('score').textContent = score;
-  if (score > best) {
-    best = score;
-    localStorage.setItem('jg_best_2048', String(best));
-    localStorage.setItem('g2048_best', String(best));
-    document.getElementById('best').textContent = best;
-  }
-
-  spawnTile();
-
-  if (won) {
-    won = false;
-    over = true;
-    setTimeout(() => endGame(true), 240);
-  } else if (!canMove()) {
-    over = true;
-    if (window.ArcadeFX) ArcadeFX.shake(document.getElementById('board'), 7, 300);
-    setTimeout(() => endGame(false), 320);
-  }
-}
-
-function maxTile() {
-  let mx = 0;
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      if (grid[y][x] && grid[y][x].val > mx) mx = grid[y][x].val;
-    }
-  }
-  return mx;
-}
-
-function canMove() {
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      if (!grid[y][x]) return true;
-      const v = grid[y][x].val;
-      if (x < N - 1 && grid[y][x + 1] && v === grid[y][x + 1].val) return true;
-      if (y < N - 1 && grid[y + 1][x] && v === grid[y + 1][x].val) return true;
-    }
-  }
-  return false;
-}
-
-function endGame(isWin) {
-  const isNewRecord = score > runStartBest && score > 0;
-  if (window.ArcadeFX) ArcadeFX.vibrate(isWin ? [20, 30, 20] : 25);
-  if (window.LobbyUI) LobbyUI.sound(isWin ? 'win' : 'lose');
-  if (isWin && window.ArcadeFX) ArcadeFX.confetti();
-  if (window.ArcadeFX) {
-    const mx = maxTile();
-    ArcadeFX.showGameOver({
-      lang: LANG,
-      title: isWin ? t('win_title') : undefined,
-      subtitle: isWin ? t('win_sub') : undefined,
-      score,
-      best,
-      isNewRecord,
-      stats: [{ label: t('max_tile_lbl'), value: mx }],
-      share: () => ({
-        title: '🔢 2048 — Lobby.gg',
-        text: `🔢 2048 — Lobby.gg\n🏆 ${t('score')}: ${score} · ${t('max_tile_lbl')}: ${mx}${isNewRecord ? ('\n' + (window.ArcadeFX && ArcadeFX.I18N[LANG] ? ArcadeFX.I18N[LANG].new_record : '🔥 Новый рекорд!')) : ''}`
-      }),
-      onRestart: () => newGame()
-    });
-  }
-}
-
-let sx = null, sy = null;
-const boardEl = document.getElementById('board');
-boardEl.addEventListener('touchstart', e => {
-  sx = e.touches[0].clientX;
-  sy = e.touches[0].clientY;
-}, { passive: true });
-boardEl.addEventListener('touchend', e => {
-  if (sx == null) return;
-  const dx = e.changedTouches[0].clientX - sx;
-  const dy = e.changedTouches[0].clientY - sy;
-  sx = sy = null;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
-  if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
-  else move(dy > 0 ? 'down' : 'up');
-}, { passive: true });
-
-window.addEventListener('keydown', e => {
-  const m = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
-  if (m) { e.preventDefault(); move(m); }
-});
-window.addEventListener('resize', () => { layout(); });
-
-document.addEventListener('DOMContentLoaded', () => {
-  applyUI();
-  layout();
-  newGame();
-});
+  window.G2048_UI = UI;
 </script>
+<script src="/games/static/g2048/game.js"></script>
 </body>
 </html>
