@@ -117,8 +117,10 @@
   function openLevel(i) {
     if (!DATA) return;
     i = Math.max(0, Math.min(DATA.levels.length - 1, i));
-    const lv = DATA.levels[i];
-    const L = layoutFor(i);
+    beginLevel(DATA.levels[i], layoutFor(i), i, null);
+  }
+  // custom: { id, img } — уровень из своей картинки (не входит в 168 уровней, звёзды хранятся у самой картинки)
+  function beginLevel(lv, L, i, custom) {
     const rm = isRM();
     const snakes = L.snakes.map((s, id) => ({
       id, dir: s.dir, tiles: s.tiles, zone: s.zone,
@@ -136,21 +138,21 @@
       i, lv, cols: L.cols, rows: L.rows, snakes, owner,
       left: snakes.length, total: snakes.length, hearts: MAX_HEARTS, hints: 3,
       hint: null, hintT: 0, particles: [], shake: 0, reveal: -1, done: false, lost: false,
-      tut: null, staticCv, staticCtx, cachePpu: 0, cacheReady: false,
+      tut: null, staticCv, staticCtx, cachePpu: 0, cacheReady: false, custom,
       cam: { s: 1, x: 0, y: 0, vx: 0, vy: 0 }
     };
     fitCamera(true);
     if (rm) buildStaticCache();
 
-    if (i === 0 && !save.tut1 && !save.stars[0]) {
+    if (!custom && i === 0 && !save.tut1 && !save.stars[0]) {
       save.tut1 = 1;
       persist();
       G.tut = pickTutSnake(G);
       $("tutCaption").textContent = UI.tut_tap;
     }
 
-    $("hLvl").textContent = "Lv. " + (i + 1);
-    const tier = tierOf(i);
+    $("hLvl").textContent = custom ? "📷 " + UI.my_pic_short : "Lv. " + (i + 1);
+    const tier = custom ? (L.cols * L.rows > 6000 ? "insane" : L.cols * L.rows > 3000 ? "super" : L.cols * L.rows > 1200 ? "hard" : "easy") : tierOf(i);
     $("hTier").textContent = UI[tier]; $("hTier").className = "tier " + tier;
     renderHearts(); $("hHints").textContent = G.hints; progress();
     hideModal(); setScreen(null);
@@ -160,7 +162,7 @@
       save.tutKeys = 1;
       persist();
       toast(UI.keys_tip, 4.2);
-    } else if ((i === 0 && !G.tut) || G.cols > 26) {
+    } else if ((!custom && i === 0 && !G.tut) || G.cols > 26) {
       toast(UI.zoom_tip, 3.2);
     }
     requestDraw();
@@ -621,6 +623,12 @@
       const sz = S * k, px = X(x + 0.5) - sz / 2, py = Y(y + 0.5) - sz / 2;
       ctx.fillRect(px, py, sz, sz);
     }
+    // своя картинка: после пикселей проявляется само фото
+    const im = G.custom && G.custom.img;
+    if (im && im.complete && im.naturalWidth) {
+      const a = rm ? 1 : Math.min(1, Math.max(0, (G.reveal - G.revealDur * 0.6) / (G.revealDur * 0.35)));
+      if (a > 0) { ctx.globalAlpha = a; ctx.drawImage(im, X(0), Y(0), X(G.cols) - X(0), Y(G.rows) - Y(0)); ctx.globalAlpha = 1; }
+    }
   }
   const easeOut = (t) => 1 - (1 - t) * (1 - t), easeIn = (t) => t * t;
   const backOut = (t) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
@@ -634,12 +642,13 @@
   function startReveal() {
     const rm = isRM();
     G.done = true; G.tut = null; syncTut();
-    G.reveal = 0; G.revealDur = rm ? 0.3 : 1.5;
+    G.reveal = 0; G.revealDur = rm ? 0.3 : G.custom && G.custom.img ? 2.6 : 1.5;
     fitCamera();
     try { if (window.sfx && sfx.win) sfx.win(); } catch (_) {}
     buzz([12, 30, 12, 30, 40]);
     const st = starsFor(G.hearts);
-    if ((save.stars[G.i] || 0) < st) { save.stars[G.i] = st; persist(); pushServer(G.i, st); }
+    if (G.custom) { if ((G.custom.stars || 0) < st) { G.custom.stars = st; window.ArrowsCustom.update(G.custom.id, { stars: st }); } }
+    else if ((save.stars[G.i] || 0) < st) { save.stars[G.i] = st; persist(); pushServer(G.i, st); }
     G.starsWon = st;
     if (!rm) {
       for (let i = 0; i < 70; i++) {
@@ -650,6 +659,7 @@
     requestDraw();
   }
   function showWin() {
+    if (G.custom) return showWinCustom();
     const last = G.i >= DATA.levels.length - 1;
     const st = G.starsWon;
     const picName = G.lv.n[LANG] || G.lv.n.ru;
@@ -680,8 +690,8 @@
       <div class="btns"><button class="cta" id="mRetry" type="button">${esc(UI.retry)}</button>
       <button class="sub" id="mLv" type="button">${esc(UI.to_levels)}</button></div>`;
     showModal();
-    $("mRetry").onclick = () => openLevel(G.i);
-    $("mLv").onclick = openLevels;
+    $("mRetry").onclick = () => (G.custom ? playCustom(G.custom.id) : openLevel(G.i));
+    $("mLv").onclick = () => (G.custom ? openCustom() : openLevels());
     focusBtn($("mRetry"));
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -726,7 +736,7 @@
 
   // ── экраны ────────────────────────────────────────────────
   function setScreen(id) {
-    ["home", "levels", "album"].forEach((s) => $(s).classList.toggle("on", s === id));
+    ["home", "levels", "album", "custom"].forEach((s) => $(s).classList.toggle("on", s === id));
     document.body.classList.toggle("playing", !id);
   }
   const firstOpen = () => { for (let i = 0; i < DATA.levels.length; i++) if (!save.stars[i]) return i; return 0; };
@@ -812,6 +822,105 @@
     }
     G = null; syncTut(); setScreen("album"); requestDraw();
   }
+
+  // ── своя картинка ─────────────────────────────────────────
+  const CU = window.ArrowsCustom;
+  const SIZES = { s: 40, m: 64, l: 90, xl: 120 };
+  const cust = { img: null, size: save.cSize || "m", k: save.cK || 6, bg: save.cBg !== 0, lv: null };
+  function openCustom() {
+    hideModal(); G = null; syncTut();
+    renderCustomOpts(); renderCustomList();
+    setScreen("custom"); requestDraw();
+  }
+  function renderCustomOpts() {
+    document.querySelectorAll("#cuSize button").forEach((b) => b.classList.toggle("on", b.dataset.v === cust.size));
+    document.querySelectorAll("#cuK button").forEach((b) => b.classList.toggle("on", +b.dataset.v === cust.k));
+    $("cuBg").classList.toggle("on", cust.bg); $("cuBg").setAttribute("aria-pressed", String(cust.bg));
+    $("cuEdit").hidden = !cust.img;
+    $("cuPick").textContent = cust.img ? UI.cu_other : UI.cu_pick;
+  }
+  function bakePreview() {
+    if (!cust.img) return;
+    cust.lv = CU.bake(cust.img, { n: SIZES[cust.size], k: cust.k, bg: cust.bg });
+    const c = $("cuPrev"); c.width = 360; c.height = 360;
+    drawPic(c, cust.lv, true);
+    $("cuInfo").textContent = fmt(UI.cu_info, { w: cust.lv.w, h: cust.lv.h, c: cust.lv.cells });
+  }
+  function loadFile(f) {
+    if (!f || !/^image\//.test(f.type || "image/")) { toast(UI.cu_bad); return; }
+    const url = URL.createObjectURL(f), im = new Image();
+    im.onload = () => { cust.img = im; renderCustomOpts(); bakePreview(); };
+    im.onerror = () => { URL.revokeObjectURL(url); toast(UI.cu_bad); };
+    im.src = url;
+  }
+  function renderCustomList() {
+    const box = $("cuList"); box.textContent = "";
+    const all = CU.list();
+    $("cuMineH").hidden = !all.length;
+    for (const lv of all) {
+      const d = document.createElement("div"); d.className = "ccard";
+      const b = document.createElement("button"); b.type = "button"; b.className = "cplay";
+      b.setAttribute("aria-label", UI.cu_play + " · " + lv.w + "×" + lv.h);
+      const c = document.createElement("canvas"); c.width = 160; c.height = 160;
+      if (lv.stars && lv.thumb) { const im = new Image(); im.onload = () => { const g = c.getContext("2d"), s = Math.min(160 / im.width, 160 / im.height); g.drawImage(im, (160 - im.width * s) / 2, (160 - im.height * s) / 2, im.width * s, im.height * s); }; im.src = lv.thumb; }
+      else drawPic(c, lv, true);
+      b.appendChild(c);
+      b.insertAdjacentHTML("beforeend", `<span class="st">${lv.stars ? "★".repeat(lv.stars) : lv.w + "×" + lv.h}</span>`);
+      b.onclick = () => playCustom(lv.id);
+      const x = document.createElement("button"); x.type = "button"; x.className = "cdel"; x.textContent = "✕"; x.setAttribute("aria-label", UI.cu_del);
+      x.onclick = () => { if (confirm(UI.cu_del_q)) { CU.remove(lv.id); renderCustomList(); } };
+      d.append(b, x); box.appendChild(d);
+    }
+  }
+  function playCustom(id) {
+    const lv = CU.list().find((x) => x.id === id); if (!lv) { openCustom(); return; }
+    toast(UI.cu_building, 1.2);
+    setTimeout(() => {
+      const zones = zonesOf(lv); let L = null;
+      const seed = [...id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+      const maxLen = Math.min(140, Math.round(18 + Math.max(lv.w, lv.h) * 0.7));
+      for (let k = 0; k < 6 && !(L && L.ok); k++) L = GEN.generate(zones, { seed: seed + k * 31, minLen: 8, maxLen, minKeep: 3 });
+      if (!L.ok) L = GEN.generate(zones, { seed: 7, minLen: 4, maxLen: 12, minKeep: 2 });
+      const img = lv.thumb ? Object.assign(new Image(), { src: lv.thumb }) : null;
+      lv.n = { ru: UI.my_pic, uk: UI.my_pic, en: UI.my_pic, de: UI.my_pic };
+      beginLevel(lv, L, -1, { id, img, stars: lv.stars || 0 });
+    }, 30);
+  }
+  function showWinCustom() {
+    const st = G.starsWon;
+    $("mCard").innerHTML = `<h3>${esc(UI.win)}</h3><div class="pname">📷 ${esc(UI.my_pic)}</div>
+      <div class="stars">${[0, 1, 2].map((k) => `<span class="${k < st ? "on" : ""}" style="animation-delay:${0.12 + k * 0.16}s">⭐</span>`).join("")}</div>
+      <p class="priv">${esc(UI.cu_private)}</p>
+      <div class="btns"><button class="cta" id="mMine" type="button">${esc(UI.cu_mine)}</button>
+      <div class="pair"><button class="sub" id="mRetry" type="button">${esc(UI.retry)}</button>
+      <button class="sub share" id="mShare" type="button">🔗 ${esc(UI.share)}</button></div></div>`;
+    showModal(true);
+    if (G) { fitCamera(); requestDraw(); }
+    $("mMine").onclick = openCustom;
+    $("mRetry").onclick = () => playCustom(G.custom.id);
+    $("mShare").onclick = () => { // делимся только результатом, без картинки
+      const text = fmt(UI.cu_share, { stars: "⭐".repeat(st) }), url = location.origin + "/games/arrows";
+      if (window.LobbyUI && LobbyUI.shareResult) LobbyUI.shareResult({ title: document.title, text, url });
+    };
+    focusBtn($("mMine"));
+  }
+  $("bCustom").onclick = openCustom;
+  $("bCuBack").onclick = openHome;
+  $("cuPick").onclick = () => $("cuFile").click();
+  $("cuFile").onchange = (e) => { loadFile(e.target.files && e.target.files[0]); e.target.value = ""; };
+  document.querySelectorAll("#cuSize button").forEach((b) => b.onclick = () => { cust.size = b.dataset.v; save.cSize = cust.size; persist(); renderCustomOpts(); bakePreview(); });
+  document.querySelectorAll("#cuK button").forEach((b) => b.onclick = () => { cust.k = +b.dataset.v; save.cK = cust.k; persist(); renderCustomOpts(); bakePreview(); });
+  $("cuBg").onclick = () => { cust.bg = !cust.bg; save.cBg = cust.bg ? 1 : 0; persist(); renderCustomOpts(); bakePreview(); };
+  $("cuGo").onclick = () => {
+    if (!cust.lv) return;
+    if (cust.lv.cells < 40) { toast(UI.cu_small); return; }
+    const lv = Object.assign({}, cust.lv, { thumb: CU.thumb(cust.img, 320), stars: 0 });
+    const saved = CU.add(lv);
+    playCustom(saved.id);
+  };
+  // перетаскивание файла на экран (ПК)
+  $("custom").addEventListener("dragover", (e) => { e.preventDefault(); });
+  $("custom").addEventListener("drop", (e) => { e.preventDefault(); loadFile(e.dataTransfer.files && e.dataTransfer.files[0]); });
 
   // ── ввод: тап, перетаскивание с инерцией, щипок, колесо ───
   const ptrs = new Map();
@@ -1002,5 +1111,7 @@
     tapSnake: (id) => tapSnake(G.snakes[id]),
     screenOf: (id) => { const s = G.snakes[id], t = s.tiles[0]; return [G.cam.x + (t.x + 0.5) * G.cam.s, G.cam.y + (t.y + 0.5) * G.cam.s]; },
     open: (n) => openLevel(n - 1),
+    custom: () => cust,
+    loadImg: (src) => new Promise((res) => { const im = new Image(); im.onload = () => { cust.img = im; renderCustomOpts(); bakePreview(); res(cust.lv && { w: cust.lv.w, h: cust.lv.h, cells: cust.lv.cells, colors: cust.lv.pal.length }); }; im.src = src; }),
   };
 })();

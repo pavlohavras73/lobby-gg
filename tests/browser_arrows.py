@@ -206,6 +206,70 @@ with sync_playwright() as p:
         if sw > vw: bad.append(f"{vw}px горизонтальный скролл {sw}")
         bad += [f"{vw}px {e}" for e in errs]
         ctx.close()
+
+    # ── «Своя картинка»: фото → уровень в браузере, сохраняется локально, никуда не отправляется ──
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    ctx.add_init_script("localStorage.setItem('jg_lang','ru')")
+    pg = ctx.new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    sent = []
+    pg.on("request", lambda r: sent.append(r.url) if r.method != "GET" or (r.post_data or "").startswith("data:image") else None)
+    pg.goto(f"{BASE}/arrows?debug=1", wait_until="load")
+    pg.wait_for_timeout(600)
+    pg.click("#bCustom")
+    pg.set_input_files("#cuFile", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "static", "g2048", "pics", "scream.jpg"))
+    pg.wait_for_timeout(800)
+    info = {}
+    for sz in ("s", "m", "l", "xl"):
+        pg.click(f"#cuSize button[data-v='{sz}']")
+        info[sz] = pg.inner_text("#cuInfo")
+    longs = [max(int(x) for x in info[k].split(" ")[0].split("×")) for k in ("s", "m", "l", "xl")]
+    if longs != [40, 64, 90, 120]:
+        bad.append(f"custom: размеры S/M/L/XL по длинной стороне {longs}")
+    # логотип на белом: внутренняя белая звезда не должна исчезнуть вместе с фоном
+    logo = pg.evaluate("""async () => { const c = document.createElement('canvas'); c.width = 400; c.height = 400; const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, 400, 400); g.fillStyle = '#1d3f91'; g.beginPath(); g.arc(200, 200, 160, 0, 7); g.fill();
+        g.fillStyle = '#fff'; g.fillRect(150, 150, 100, 100); await __arrows.loadImg(c.toDataURL()); const lv = __arrows.custom().lv;
+        return { corner: lv.z[0][0], center: lv.z[Math.floor(lv.h / 2)][Math.floor(lv.w / 2)], colors: lv.pal.length }; }""")
+    if logo["corner"] != "." or logo["center"] == ".":
+        bad.append(f"custom: фон убран неверно (угол {logo['corner']!r}, центр {logo['center']!r})")
+    pg.click("#cuSize button[data-v='s']")
+    pg.click("#cuGo")
+    pg.wait_for_timeout(900)
+    if not pg.evaluate("() => !!(__arrows.G && __arrows.G.custom)"):
+        bad.append("custom: уровень из картинки не открылся")
+    else:
+        for _ in range(300):
+            free = pg.evaluate("() => __arrows.free()")
+            if not free and pg.evaluate("() => __arrows.G.left") == 0:
+                break
+            pg.evaluate(f"() => {{ for (const id of {free[:40]}) __arrows.tapSnake(id); }}")
+            pg.wait_for_timeout(40)
+        try:
+            pg.wait_for_selector("#modal.on #mMine", timeout=9000)
+        except Exception:
+            bad.append("custom: после решения нет окна победы")
+        if pg.locator("#modal.on #mMine").count():
+            pg.click("#mMine")
+            pg.wait_for_timeout(300)
+            n = pg.locator("#cuList .ccard").count()
+            stars = pg.evaluate("() => JSON.parse(localStorage.getItem('arrows_custom_v1'))[0].stars")
+            if n != 1 or stars != 3:
+                bad.append(f"custom: в «Мои картинки» {n} шт., звёзды {stars}")
+            main_stars = pg.evaluate("() => JSON.parse(localStorage.getItem('arrows2_v1') || '{}').stars")
+            if main_stars:
+                bad.append(f"custom: своя картинка записала звёзды в основные уровни {main_stars}")
+            pg.once("dialog", lambda d: d.accept())
+            pg.click("#cuList .cdel")
+            pg.wait_for_timeout(200)
+            if pg.locator("#cuList .ccard").count() != 0:
+                bad.append("custom: удаление не сработало")
+    if sent:
+        bad.append(f"custom: были запросы наружу {sent[:3]}")
+    bad += [f"custom {e}" for e in errs]
+    print(f"custom: размеры {longs}, логотип {logo}, запросов наружу {len(sent)}")
+    ctx.close()
     b.close()
 print("\n".join(bad))
 print(f"ИТОГ browser_arrows: {'OK' if not bad else str(len(bad)) + ' проблем'}")

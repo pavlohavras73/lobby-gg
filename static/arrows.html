@@ -146,6 +146,27 @@
     50% { transform: scale(.95); opacity: .95; }
     100% { transform: scale(1.55); opacity: 0; }
   }
+  .mine { display: flex; margin: 12px auto 0; border-color: rgba(198,255,61,.45); background: rgba(198,255,61,.1); color: var(--acid); }
+  #custom .cnote { color: var(--dim); font-size: 13.5px; line-height: 1.45; max-width: 460px; margin: 12px auto 0; text-align: center; }
+  #custom .cta { margin-top: 14px; }
+  #cuPrev { display: block; width: min(300px, 80vw); aspect-ratio: 1; margin: 16px auto 0; border-radius: 18px; background: rgba(255,255,255,.035); border: 1px solid var(--line); }
+  .cinfo { text-align: center; color: var(--dim); font-size: 12.5px; margin-top: 6px; }
+  .copts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid var(--line); }
+  .seg button { min-height: 40px; min-width: 40px; padding: 0 10px; border-radius: 11px; font-weight: 900; font-size: 13px; color: var(--dim); }
+  .seg button.on { background: var(--acid); color: #0a0a10; }
+  .seg .lab { align-self: center; padding: 0 6px; font-size: 12px; font-weight: 800; color: var(--dim); }
+  .tog.on { border-color: var(--acid); color: var(--acid); background: rgba(198,255,61,.12); }
+  .cmine { margin: 26px 0 0; font-size: 15px; font-weight: 1000; text-transform: uppercase; letter-spacing: .06em; }
+  .cmine[hidden] { display: none; }
+  .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; margin-top: 10px; }
+  .ccard { position: relative; }
+  .cplay { position: relative; display: block; width: 100%; aspect-ratio: 1; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.035); overflow: hidden; }
+  .cplay canvas { width: 100%; height: 100%; display: block; }
+  .cplay .st { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 11px; color: var(--gold); text-shadow: 0 1px 3px #000; }
+  .cdel { position: absolute; top: -6px; right: -6px; width: 30px; height: 30px; border-radius: 50%; background: #1b1a26; border: 1px solid var(--line); font-size: 13px; font-weight: 900; color: var(--dim); }
+  @media (pointer: coarse) { .cdel { width: 36px; height: 36px; } }
+  .card p.priv { color: var(--acid); font-size: 12.5px; }
   @media (prefers-reduced-motion: reduce) { .card, .stars span.on, .heart.breaking { animation: none; } .logo h1 { transform: none; } }
 </style>
 </head>
@@ -189,6 +210,7 @@
     <button class="sub" id="bToLevels" type="button" data-i18n="levels">Уровни</button>
     <button class="sub" id="bAlbum" type="button" data-i18n="album">Альбом</button>
   </div>
+  <button class="sub mine" id="bCustom" type="button">📷 <span data-i18n="custom">Своя картинка</span></button>
   <div class="count" id="homeCount"></div>
 </section>
 
@@ -202,15 +224,35 @@
   <div class="agrid" id="alGrid"></div>
 </section>
 
+<section class="screen" id="custom">
+  <div class="top"><button class="hb" id="bCuBack" type="button" aria-label="back">‹</button><h2 data-i18n="custom">Своя картинка</h2></div>
+  <p class="cnote" data-i18n="cu_note">Любое фото, арт или логотип из галереи превратится в уровень. Картинка остаётся только на твоём устройстве и никуда не загружается.</p>
+  <input type="file" id="cuFile" accept="image/*" hidden>
+  <button class="cta" id="cuPick" type="button"></button>
+  <div id="cuEdit" hidden>
+    <canvas id="cuPrev" width="360" height="360"></canvas>
+    <div class="cinfo" id="cuInfo"></div>
+    <div class="copts">
+      <div class="seg" id="cuSize" role="group"><span class="lab" data-i18n="cu_size">Размер</span><button type="button" data-v="s">S</button><button type="button" data-v="m">M</button><button type="button" data-v="l">L</button><button type="button" data-v="xl">XL</button></div>
+      <div class="seg" id="cuK" role="group"><span class="lab" data-i18n="cu_colors">Цвета</span><button type="button" data-v="4">4</button><button type="button" data-v="6">6</button><button type="button" data-v="8">8</button></div>
+      <button class="sub tog" id="cuBg" type="button" data-i18n="cu_bg">Убрать фон</button>
+    </div>
+    <button class="cta" id="cuGo" type="button" data-i18n="cu_go">Собрать уровень</button>
+  </div>
+  <h3 class="cmine" id="cuMineH" data-i18n="cu_mine">Мои картинки</h3>
+  <div class="cgrid" id="cuList"></div>
+</section>
+
 <div id="modal"><div class="card" id="mCard"></div></div>
 
 <script src="/games/static/ui.js"></script>
 <script src="/games/static/sfx.js"></script>
 <script src="/games/static/arcade_fx.js"></script>
 <script src="/games/static/arrows/gen.js"></script>
+<script src="/games/static/arrows/custom.js"></script>
 <script>
   const UI = {
-    ru: { back: "‹ Игры", logo: "СТРЕЛКИ", pitch: "Тапни линию — она улетит по стрелке. Врежется в другую — минус сердце. Убери все линии и собери картинку.",
+    ru: { custom: "Своя картинка", my_pic: "Моя картинка", my_pic_short: "МОЯ", cu_note: "Любое фото, арт или логотип из галереи превратится в уровень. Картинка остаётся только на твоём устройстве и никуда не загружается.", cu_pick: "📷 Выбрать картинку", cu_other: "📷 Другая картинка", cu_size: "Размер", cu_colors: "Цвета", cu_bg: "Убрать фон", cu_go: "Собрать уровень", cu_mine: "Мои картинки", cu_info: "{w}×{h} клеток · {c} в картинке", cu_bad: "Не получилось открыть картинку", cu_play: "Играть", cu_del: "Удалить", cu_del_q: "Удалить эту картинку?", cu_building: "Собираю уровень…", cu_private: "Картинка видна только тебе.", cu_share: "🎯 Стрелки — Lobby.gg\nСобрал свою картинку {stars}", cu_small: "Слишком мало клеток — выключи «Убрать фон» или возьми размер побольше", back: "‹ Игры", logo: "СТРЕЛКИ", pitch: "Тапни линию — она улетит по стрелке. Врежется в другую — минус сердце. Убери все линии и собери картинку.",
       levels: "Уровни", album: "Альбом", play: "Играть · ур. {n}", again_all: "Пройти заново", collected: "Собрано картинок: {a} из {b}",
       easy: "EASY", hard: "HARD", super: "SUPER HARD", insane: "INSANE", win: "Готово!", lose: "Сердца кончились", lose_sub: "Картинка ждёт — попробуй ещё раз.",
       next: "Дальше", retry: "Ещё раз", to_levels: "Уровни", to_album: "В альбом", hint_none: "Подсказки кончились", empty_album: "Пока пусто — пройди первый уровень.",
@@ -218,7 +260,7 @@
       tut_tap: "Тапни линию — она улетит по стрелке", tut_bump: "Линия упёрлась — сначала освободи путь",
       keys_tip: "WASD / стрелки — камера · +/− — зум · 0 — вписать · H — подсказка · Esc — закрыть",
       share: "Поделиться", share_text: "🎯 Стрелки — Lobby.gg\n{e} {name} · Уровень {lvl} · {stars}" },
-    uk: { back: "‹ Ігри", logo: "СТРІЛКИ", pitch: "Тапни лінію — вона полетить за стрілкою. Вріжеться в іншу — мінус серце. Прибери всі лінії й збери картинку.",
+    uk: { custom: "Своя картинка", my_pic: "Моя картинка", my_pic_short: "МОЯ", cu_note: "Будь-яке фото, арт чи логотип із галереї стане рівнем. Картинка залишається тільки на твоєму пристрої й нікуди не завантажується.", cu_pick: "📷 Вибрати картинку", cu_other: "📷 Інша картинка", cu_size: "Розмір", cu_colors: "Кольори", cu_bg: "Прибрати фон", cu_go: "Зібрати рівень", cu_mine: "Мої картинки", cu_info: "{w}×{h} клітинок · {c} у картинці", cu_bad: "Не вдалося відкрити картинку", cu_play: "Грати", cu_del: "Видалити", cu_del_q: "Видалити цю картинку?", cu_building: "Збираю рівень…", cu_private: "Картинку бачиш тільки ти.", cu_share: "🎯 Стрілки — Lobby.gg\nЗібрав свою картинку {stars}", cu_small: "Замало клітинок — вимкни «Прибрати фон» або візьми розмір більший", back: "‹ Ігри", logo: "СТРІЛКИ", pitch: "Тапни лінію — вона полетить за стрілкою. Вріжеться в іншу — мінус серце. Прибери всі лінії й збери картинку.",
       levels: "Рівні", album: "Альбом", play: "Грати · рів. {n}", again_all: "Пройти знову", collected: "Зібрано картинок: {a} з {b}",
       easy: "EASY", hard: "HARD", super: "SUPER HARD", insane: "INSANE", win: "Готово!", lose: "Серця скінчилися", lose_sub: "Картинка чекає — спробуй ще раз.",
       next: "Далі", retry: "Ще раз", to_levels: "Рівні", to_album: "До альбому", hint_none: "Підказки скінчилися", empty_album: "Поки порожньо — пройди перший рівень.",
@@ -226,7 +268,7 @@
       tut_tap: "Тапни лінію — вона полетить за стрілкою", tut_bump: "Лінія вперлася — спершу звільни шлях",
       keys_tip: "WASD / стрілки — камера · +/− — зум · 0 — вписати · H — підказка · Esc — закрити",
       share: "Поділитися", share_text: "🎯 Стрілки — Lobby.gg\n{e} {name} · Рівень {lvl} · {stars}" },
-    en: { back: "‹ Games", logo: "ARROWS", pitch: "Tap a line and it flies off along its arrow. Hit another line and you lose a heart. Clear them all to reveal the picture.",
+    en: { custom: "Your picture", my_pic: "My picture", my_pic_short: "MINE", cu_note: "Any photo, artwork or logo from your gallery becomes a level. The picture stays on your device only and is never uploaded.", cu_pick: "📷 Pick a picture", cu_other: "📷 Another picture", cu_size: "Size", cu_colors: "Colours", cu_bg: "Remove background", cu_go: "Build the level", cu_mine: "My pictures", cu_info: "{w}×{h} cells · {c} in the picture", cu_bad: "Couldn't open that picture", cu_play: "Play", cu_del: "Delete", cu_del_q: "Delete this picture?", cu_building: "Building the level…", cu_private: "Only you can see this picture.", cu_share: "🎯 Arrows — Lobby.gg\nSolved my own picture {stars}", cu_small: "Too few cells — turn off “Remove background” or pick a bigger size", back: "‹ Games", logo: "ARROWS", pitch: "Tap a line and it flies off along its arrow. Hit another line and you lose a heart. Clear them all to reveal the picture.",
       levels: "Levels", album: "Album", play: "Play · lv. {n}", again_all: "Play again", collected: "Pictures collected: {a} of {b}",
       easy: "EASY", hard: "HARD", super: "SUPER HARD", insane: "INSANE", win: "Done!", lose: "Out of hearts", lose_sub: "The picture is waiting — try again.",
       next: "Next", retry: "Retry", to_levels: "Levels", to_album: "To album", hint_none: "No hints left", empty_album: "Empty for now — clear the first level.",
@@ -234,7 +276,7 @@
       tut_tap: "Tap a line — it flies off along its arrow", tut_bump: "Line is blocked — clear the way first",
       keys_tip: "WASD / Arrows — move · +/− — zoom · 0 — fit · H — hint · Esc — close",
       share: "Share", share_text: "🎯 Arrows — Lobby.gg\n{e} {name} · Level {lvl} · {stars}" },
-    de: { back: "‹ Spiele", logo: "PFEILE", pitch: "Tippe eine Linie an — sie fliegt in Pfeilrichtung davon. Trifft sie eine andere, verlierst du ein Herz. Räum alle weg und deck das Bild auf.",
+    de: { custom: "Eigenes Bild", my_pic: "Mein Bild", my_pic_short: "MEINS", cu_note: "Jedes Foto, Artwork oder Logo aus deiner Galerie wird zum Level. Das Bild bleibt nur auf deinem Gerät und wird nirgends hochgeladen.", cu_pick: "📷 Bild auswählen", cu_other: "📷 Anderes Bild", cu_size: "Größe", cu_colors: "Farben", cu_bg: "Hintergrund entfernen", cu_go: "Level bauen", cu_mine: "Meine Bilder", cu_info: "{w}×{h} Felder · {c} im Bild", cu_bad: "Bild konnte nicht geöffnet werden", cu_play: "Spielen", cu_del: "Löschen", cu_del_q: "Dieses Bild löschen?", cu_building: "Level wird gebaut…", cu_private: "Nur du siehst dieses Bild.", cu_share: "🎯 Pfeile — Lobby.gg\nMein eigenes Bild gelöst {stars}", cu_small: "Zu wenige Felder — schalte „Hintergrund entfernen“ aus oder nimm eine größere Größe", back: "‹ Spiele", logo: "PFEILE", pitch: "Tippe eine Linie an — sie fliegt in Pfeilrichtung davon. Trifft sie eine andere, verlierst du ein Herz. Räum alle weg und deck das Bild auf.",
       levels: "Level", album: "Album", play: "Spielen · Lv. {n}", again_all: "Nochmal spielen", collected: "Gesammelte Bilder: {a} von {b}",
       easy: "EASY", hard: "HARD", super: "SUPER HARD", insane: "INSANE", win: "Geschafft!", lose: "Keine Herzen mehr", lose_sub: "Das Bild wartet — versuch es nochmal.",
       next: "Weiter", retry: "Nochmal", to_levels: "Level", to_album: "Zum Album", hint_none: "Keine Tipps mehr", empty_album: "Noch leer — schaff das erste Level.",

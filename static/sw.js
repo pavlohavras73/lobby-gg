@@ -4,7 +4,7 @@
  * - страницы — всегда из сети; без сети — офлайн-заглушка;
  * - API, WebSocket, вход/выход — не трогаем вообще.
  */
-const CACHE = "lobby-static-v38";  // v38: racing 2.0 — pseudo-3D track with curves and hills, 6 cities, career/endless/daily ghost, drift, nitro, garage
+const CACHE = "lobby-static-v39";  // v39: arrows — level from your own picture (baked in the browser, stored only on the device)
 const OFFLINE = "/games/static/offline.html";
 
 const PRECACHE = [
@@ -33,6 +33,7 @@ const PRECACHE = [
   "/games/static/race/game.js",
   "/games/static/arrows.html",
   "/games/static/arrows/gen.js",
+  "/games/static/arrows/custom.js",
   "/games/static/arrows/game.js",
   "/games/static/arrows/levels.json",
   "/games/static/snake.html",
