@@ -4,7 +4,7 @@
  * - страницы — всегда из сети; без сети — офлайн-заглушка;
  * - API, WebSocket, вход/выход — не трогаем вообще.
  */
-const CACHE = "lobby-static-v35";  // v35: arrows — 168 levels (100 new pictures + 8 public-domain paintings/NASA photos), INSANE tier, fast level screen
+const CACHE = "lobby-static-v36";  // v36: snake 2.0 — modes (classic/campaign/daily), power-ups, combos, skins
 const OFFLINE = "/games/static/offline.html";
 
 const PRECACHE = [
@@ -32,6 +32,9 @@ const PRECACHE = [
   "/games/static/arrows/gen.js",
   "/games/static/arrows/game.js",
   "/games/static/arrows/levels.json",
+  "/games/static/snake.html",
+  "/games/static/snake/levels.js",
+  "/games/static/snake/game.js",
   "/games/static/shuttle/data.js",
   "/games/static/shuttle/save.js",
   "/games/static/shuttle/sprites.js",
@@ -85,7 +88,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin || !url.pathname.startsWith("/games/")) return;
 
   if (req.mode === "navigate") {
-    const fallback = url.pathname === "/games/arrows" ? "/games/static/arrows.html" : OFFLINE;
+    const fallback = url.pathname === "/games/arrows" ? "/games/static/arrows.html" : url.pathname === "/games/snake" ? "/games/static/snake.html" : OFFLINE;
     e.respondWith(fetch(req).catch(() => caches.match(fallback)));
     return;
   }
