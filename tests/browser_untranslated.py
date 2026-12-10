@@ -11,10 +11,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from browser_reconnect import BASE, CHROMIUM, register
 from playwright.sync_api import sync_playwright
 
-LANG = os.environ.get("LOBBY_LANG", "de")
+LANG = os.environ.get("LOBBY_LANG", "de")  # de | en | uk | all (все три подряд, итог по каждому)
 CLICK = os.environ.get("CLICK", "")
-JS = r"""() => {
-  const cyr = /[А-Яа-яЁёІіЇїЄєҐґ]/, out = new Set();
+# На uk ищем не всю кириллицу, а русские буквы: ы, э, ъ, ё есть только в русском (в украинском их нет).
+JS = r"""(lang) => {
+  const cyr = lang === 'uk' ? /[ЫыЭэЪъЁё]/ : /[А-Яа-яЁёІіЇїЄєҐґ]/, out = new Set();
   const visible = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0'; };
   const skip = el => el.closest('#langbar, .langbar, script, style, noscript');
@@ -33,7 +34,7 @@ JS = r"""() => {
 }"""
 
 
-def main(pages):
+def main(pages, LANG):
     token = register()
     bad = 0
     with sync_playwright() as p:
@@ -49,7 +50,7 @@ def main(pages):
                 btn = pg.locator("button:visible, a:visible").filter(has_text=re.compile(CLICK, re.I)).first
                 if btn.count():
                     btn.click(); pg.wait_for_timeout(1200)
-            found = pg.evaluate(JS)
+            found = pg.evaluate(JS, LANG)
             if found:
                 bad += 1
                 print(f"❌ {name}: {len(found)} строк не на «{LANG}»", flush=True)
@@ -58,9 +59,15 @@ def main(pages):
             else:
                 print(f"✅ {name}", flush=True)
             ctx.close()
-    print(f"\nИтого: {len(pages) - bad}/{len(pages)} без кириллицы на «{LANG}»")
+    what = "без русских букв (ы/э/ъ/ё)" if LANG == "uk" else "без кириллицы"
+    print(f"\nИтого: {len(pages) - bad}/{len(pages)} {what} на «{LANG}»")
     return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    langs = ["de", "en", "uk"] if LANG == "all" else [LANG]
+    codes = []
+    for lg in langs:
+        print(f"\n=== {lg} ===", flush=True)
+        codes.append(main(sys.argv[1:], lg))
+    sys.exit(1 if any(codes) else 0)

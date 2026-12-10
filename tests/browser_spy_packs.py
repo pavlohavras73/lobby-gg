@@ -21,11 +21,20 @@ def run(pw, w, h):
     pg.goto(B + "/spy"); pg.evaluate("localStorage.setItem('jg_lang','ru')"); pg.reload()
     pg.fill("#name", "Хост"); pg.evaluate("create()")
     pg.wait_for_selector("#mineOpen", state="visible")
+    # сумма карточек: число в итоге = сумма счётчиков включённых чипов
+    sum_ok = pg.evaluate("""() => { const on = [...document.querySelectorAll('#hostopts .chip.on .cnt')].reduce((a, e) => a + (+e.textContent || 0), 0);
+        const b = document.querySelector('#deckSum b'); return { on, shown: b ? +b.textContent : -1 }; }""")
+    assert sum_ok["on"] > 0 and sum_ok["on"] == sum_ok["shown"], sum_ok
     pg.click("#mineOpen")
+    pg.fill("#mineCards", CARDS + ", ХТЗ")
+    pg.click("#mineSaveBtn")
+    assert pg.is_visible("#mineErr") and "назван" in pg.text_content("#mineErr"), pg.text_content("#mineErr")  # без названия — ошибка в форме
     pg.fill("#mineName", "Мой Харьков"); pg.fill("#mineCards", CARDS)
     assert "4" in pg.text_content("#mineCount") and "минимум" in pg.text_content("#mineCount")
+    assert "few" in pg.get_attribute("#mineCount", "class")  # счётчик красный, полоска не «ok»
     pg.click("#mineForm button[onclick='mineSave()']")
-    assert "минимум 5" in pg.text_content("#craftstatus"), pg.text_content("#craftstatus")
+    assert pg.is_visible("#mineErr") and "минимум 5" in pg.text_content("#mineErr"), pg.text_content("#mineErr")
+    assert pg.is_visible("#mineForm"), "форма не должна закрываться при ошибке"
     pg.fill("#mineCards", CARDS + ", ХТЗ")
     pg.click("#mineForm button[onclick='mineSave()']")
     chip = pg.wait_for_selector("#minechips .chip.on")
@@ -40,6 +49,7 @@ def run(pw, w, h):
     # играем только своим набором: выключаем «Классику»
     pg.click("#presets .chip.on")
     pg.wait_for_function("!document.querySelector('#presets .chip.on')")
+    shown = int(pg.text_content("#deckSum b")); assert shown == 6, f"в итоге {shown}, ожидали 6 карточек своего набора"
     for _ in range(2):
         pg.click("#botbtn")
     pg.wait_for_function("document.querySelectorAll('#players .pl, #players > *').length >= 3")

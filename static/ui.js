@@ -418,15 +418,23 @@
   }
 
   const A11Y_I18N = {
-    uk: { rules: 'Правила', back: 'Назад', close: 'Закрити', chat: 'Чат', invite: 'Покликати', sound: 'Звук', zoom_in: 'Збільшити', zoom_out: 'Зменшити' },
-    ru: { rules: 'Правила', back: 'Назад', close: 'Закрыть', chat: 'Чат', invite: 'Позвать', sound: 'Звук', zoom_in: 'Приблизить', zoom_out: 'Отдалить' },
-    en: { rules: 'Rules', back: 'Back', close: 'Close', chat: 'Chat', invite: 'Invite', sound: 'Sound', zoom_in: 'Zoom in', zoom_out: 'Zoom out' },
-    de: { rules: 'Regeln', back: 'Zurück', close: 'Schließen', chat: 'Chat', invite: 'Einladen', sound: 'Ton', zoom_in: 'Vergrößern', zoom_out: 'Verkleinern' }
+    uk: { rules: 'Правила', back: 'Назад', close: 'Закрити', chat: 'Чат', invite: 'Покликати', sound: 'Звук', zoom_in: 'Збільшити', zoom_out: 'Зменшити', all_games: 'До всіх ігор', slides: 'Слайди' },
+    ru: { rules: 'Правила', back: 'Назад', close: 'Закрыть', chat: 'Чат', invite: 'Позвать', sound: 'Звук', zoom_in: 'Приблизить', zoom_out: 'Отдалить', all_games: 'Ко всем играм', slides: 'Слайды' },
+    en: { rules: 'Rules', back: 'Back', close: 'Close', chat: 'Chat', invite: 'Invite', sound: 'Sound', zoom_in: 'Zoom in', zoom_out: 'Zoom out', all_games: 'All games', slides: 'Slides' },
+    de: { rules: 'Regeln', back: 'Zurück', close: 'Schließen', chat: 'Chat', invite: 'Einladen', sound: 'Ton', zoom_in: 'Vergrößern', zoom_out: 'Verkleinern', all_games: 'Alle Spiele', slides: 'Folien' }
   };
+  // подписи, которые страницы держат в HTML по-русски (title/aria-label) → на язык игрока
+  const A11Y_KNOWN = { 'Правила': 'rules', 'Rules': 'rules', 'Regeln': 'rules', 'Ко всем играм': 'all_games', 'Все игры': 'all_games', 'До всіх ігор': 'all_games', 'All games': 'all_games', 'Alle Spiele': 'all_games', 'Слайды': 'slides', 'Слайди': 'slides', 'Slides': 'slides', 'Folien': 'slides' };
 
   function syncA11yLabels() {
     const lang = (w.LobbyI18n && typeof w.LobbyI18n.lang === 'function' ? w.LobbyI18n.lang() : (localStorage.getItem('jg_lang') || 'ru'));
     const tr = A11Y_I18N[lang] || A11Y_I18N.ru;
+    document.querySelectorAll('[title], [aria-label]').forEach(el => {
+      for (const a of ['title', 'aria-label']) {
+        const v = el.getAttribute(a), k = v && A11Y_KNOWN[v.trim()];
+        if (k && v !== tr[k]) el.setAttribute(a, tr[k]);
+      }
+    });
     document.querySelectorAll('#rulesBtn, .top-icon-btn').forEach(b => {
       const cur = b.getAttribute('aria-label');
       if (!cur || cur === 'Info' || cur === 'Правила' || cur === 'Rules' || cur === 'Regeln') {
@@ -608,7 +616,7 @@
 
     const carouselHtml = `<div class="rules-carousel" role="region" aria-roledescription="carousel" aria-label="${esc(title)}">
       <div class="rules-track" tabindex="0" role="group" aria-label="${esc(title)}">${slidesHtml}</div>
-      <nav class="rules-dots" aria-label="Слайды">${dotsHtml}</nav>
+      <nav class="rules-dots" aria-label="${esc((A11Y_I18N[lang] || A11Y_I18N.ru).slides)}">${dotsHtml}</nav>
       <div class="rules-nav">
         <button type="button" class="rules-btn-prev btn-sec" style="opacity:0.35" disabled>${uiTr.back}</button>
         <button type="button" class="rules-btn-next btn-prim">${totalSteps === 1 ? uiTr.done : uiTr.next}</button>

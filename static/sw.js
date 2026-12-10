@@ -4,7 +4,7 @@
  * - страницы — всегда из сети; без сети — офлайн-заглушка;
  * - API, WebSocket, вход/выход — не трогаем вообще.
  */
-const CACHE = "lobby-static-v39";  // v39: arrows — level from your own picture (baked in the browser, stored only on the device)
+const CACHE = "lobby-static-v41";  // v41: stage 22b — Spy deck screen: grouped classic/AI/own sets, cards-in-play total, card meter, inline form errors
 const OFFLINE = "/games/static/offline.html";
 
 const PRECACHE = [

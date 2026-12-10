@@ -62,7 +62,7 @@
         "desc": "Explain as many words as possible to your teammates using synonyms and clues."
       },
       {
-        "svg": "<svg viewBox=\"0 0 48 48\" fill=\"none\"><circle cx=\"24\" cy=\"24\" r=\"18\" stroke=\"#e0102e\" stroke-width=\"2.5\" fill=\"rgba(224,16,46,0.12)\"/><path d=\"M11 11l26 26\" stroke=\"#e0102e\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><text x=\"24\" y=\"28\" font-size=\"14\" font-weight=\"900\" fill=\"#fff\" text-anchor=\"middle\">А-Я</text></svg>",
+        "svg": "<svg viewBox=\"0 0 48 48\" fill=\"none\"><circle cx=\"24\" cy=\"24\" r=\"18\" stroke=\"#e0102e\" stroke-width=\"2.5\" fill=\"rgba(224,16,46,0.12)\"/><path d=\"M11 11l26 26\" stroke=\"#e0102e\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><text x=\"24\" y=\"28\" font-size=\"14\" font-weight=\"900\" fill=\"#fff\" text-anchor=\"middle\">A-Z</text></svg>",
         "title": "No Root Words",
         "desc": "Never say the word itself, direct translations, or words with the same root."
       },
@@ -84,7 +84,7 @@
         "desc": "Erkläre deinem Team so viele Begriffe wie möglich mit Synonymen und Hinweisen."
       },
       {
-        "svg": "<svg viewBox=\"0 0 48 48\" fill=\"none\"><circle cx=\"24\" cy=\"24\" r=\"18\" stroke=\"#e0102e\" stroke-width=\"2.5\" fill=\"rgba(224,16,46,0.12)\"/><path d=\"M11 11l26 26\" stroke=\"#e0102e\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><text x=\"24\" y=\"28\" font-size=\"14\" font-weight=\"900\" fill=\"#fff\" text-anchor=\"middle\">А-Я</text></svg>",
+        "svg": "<svg viewBox=\"0 0 48 48\" fill=\"none\"><circle cx=\"24\" cy=\"24\" r=\"18\" stroke=\"#e0102e\" stroke-width=\"2.5\" fill=\"rgba(224,16,46,0.12)\"/><path d=\"M11 11l26 26\" stroke=\"#e0102e\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><text x=\"24\" y=\"28\" font-size=\"14\" font-weight=\"900\" fill=\"#fff\" text-anchor=\"middle\">A-Z</text></svg>",
         "title": "Keine Wortstämme",
         "desc": "Das gesuchte Wort, Übersetzungen oder derselbe Wortstamm sind verboten."
       },

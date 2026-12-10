@@ -21,10 +21,34 @@
   .spy{color:var(--crimson);text-shadow:0 0 18px var(--crimson-glow)}
   .loc{color:#5cff9e;text-shadow:0 0 18px rgba(92,255,158,.4)}
   input,button{max-width:360px}
-  .chip{display:inline-block;padding:9px 13px;border-radius:20px;border:1px solid var(--border);background:rgba(255,255,255,.05);cursor:pointer;font-size:13px;user-select:none;position:relative;z-index:1;touch-action:manipulation}
-  .chip.on{border-color:var(--crimson);background:rgba(255,34,56,.15);box-shadow:0 0 10px var(--crimson-glow)}
-  .chip .cnt{color:var(--muted);font-size:11px}
-  .chip .x{color:#ff8a95;margin-left:6px;font-weight:800}
+  .chip{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:8px 12px;border-radius:14px;border:1.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);cursor:pointer;font-size:13.5px;font-weight:700;user-select:none;position:relative;z-index:1;touch-action:manipulation;max-width:100%;overflow-wrap:anywhere;transition:transform .1s,background .15s,border-color .15s}
+  .chip:active{transform:scale(.96)}
+  .chip.on{border-color:var(--gc,var(--crimson));background:color-mix(in srgb,var(--gc,var(--crimson)) 16%,transparent);box-shadow:0 0 14px color-mix(in srgb,var(--gc,var(--crimson)) 35%,transparent)}
+  .chip.on::before{content:"✓";display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--gc,var(--crimson));color:#0a0a10;font-size:11px;font-weight:1000;flex:none}
+  .chip .cnt{color:#cfcde0;font-size:11px;font-weight:900;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.08)}
+  .chip .x{display:inline-grid;place-items:center;min-width:26px;min-height:26px;border-radius:8px;color:#ff8a95;font-weight:900;background:rgba(255,255,255,.05)}
+  .decks{text-align:left}
+  .dk-head{font-size:15px;font-weight:900;text-align:center;margin-bottom:6px}
+  .dk-sum{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:rgba(10,10,16,.6);border:1px solid var(--border);font-size:13.5px;font-weight:800;margin-bottom:10px}
+  .dk-sum b{font-size:18px;color:#c6ff3d}
+  .dk-sum.none{border-color:rgba(255,46,99,.6);color:#ff8a95}
+  .dk-group{border-radius:16px;padding:10px;margin-top:10px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08);border-left:4px solid var(--gc)}
+  .dk-classic{--gc:#3de2ff}.dk-ai{--gc:#b26bff}.dk-mine{--gc:#c6ff3d}
+  .dk-lab{font-size:11px;font-weight:1000;letter-spacing:.12em;text-transform:uppercase;color:var(--gc);margin:0 0 8px 2px}
+  .dk-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .dk-chips:empty{display:none}
+  .mine-form{margin-top:10px;padding:12px;border-radius:14px;background:rgba(10,10,16,.7);border:1.5px solid rgba(198,255,61,.35)}
+  .mine-form textarea{min-height:120px;scroll-margin-bottom:90px}
+  .meter{height:8px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0 4px}
+  .meter i{display:block;height:100%;width:0;border-radius:8px;background:#ff2e63;transition:width .15s,background .15s}
+  .meter.ok i{background:linear-gradient(90deg,#3de2ff,#c6ff3d)}.meter.over i{background:#ffd23f}
+  .mcount{font-size:12.5px;font-weight:800;color:#cfcde0}
+  .mcount.few{color:#ff8a95}.mcount.over{color:#ffd23f}
+  .merr{display:none;margin:8px 0 0;padding:9px 12px;border-radius:12px;background:rgba(255,46,99,.14);border:1.5px solid rgba(255,46,99,.6);color:#ffd0d7;font-size:13px;font-weight:800}
+  .merr.on{display:block;animation:shake .3s}
+  @keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+  #mineSaveBtn{scroll-margin-bottom:16px}
+  @media (prefers-reduced-motion:reduce){.merr.on{animation:none}}
 
   .langbar{display:flex;gap:4px;justify-content:center;margin:8px auto 0;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:999px;padding:4px;width:max-content}
   .langbar button{width:auto;min-height:0;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:800;font-size:12px;padding:4px 11px;border-radius:999px;cursor:pointer;letter-spacing:.5px}
@@ -101,22 +125,29 @@
   <div class="pin-display" id="lcode"></div>
   <div id="players" style="margin:12px 0"></div>
   <button id="botbtn" class="sec btn-secondary hide" style="width:100%;margin-bottom:8px" onclick="send({action:'add_bot'})" data-i18n="btn_bot">🤖 Добавить бота</button>
-  <div id="hostopts" class="hide" style="margin:10px 0">
-    <div class="sub" style="margin-bottom:4px" data-i18n="deck_title">🎴 Колода — тапни паки (можно несколько):</div>
-    <div id="presets" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center"></div>
-    <div id="customchips" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px"></div>
-    <div class="row" style="margin-top:8px">
-      <input id="craft" placeholder="Своя тема (Токийский гуль…)" maxlength="40" style="margin:0" data-i18n-ph="ph_craft">
-      <button class="sec" style="margin:0" onclick="craft()" data-i18n="btn_craft">➕ Крафт</button>
+  <div id="hostopts" class="hide decks" style="margin:10px 0">
+    <div class="dk-head" data-i18n="deck_title">🎴 Колода — тапни паки (можно несколько):</div>
+    <div class="dk-sum" id="deckSum" aria-live="polite"></div>
+    <div class="dk-group dk-classic"><div class="dk-lab" data-i18n="grp_classic">Классические колоды</div><div id="presets" class="dk-chips"></div></div>
+    <div class="dk-group dk-ai"><div class="dk-lab" data-i18n="grp_ai">Наборы от ИИ</div>
+      <div id="customchips" class="dk-chips" style="margin-bottom:8px"></div>
+      <div class="row" style="margin:0">
+        <input id="craft" placeholder="Своя тема (Токийский гуль…)" maxlength="40" style="margin:0" data-i18n-ph="ph_craft">
+        <button class="sec" style="margin:0" onclick="craft()" data-i18n="btn_craft">➕ Крафт</button>
+      </div>
+      <div class="sub" id="craftstatus" style="margin-top:4px" role="status" aria-live="polite"></div>
     </div>
-    <div class="sub" id="craftstatus" style="margin-top:4px" role="status" aria-live="polite"></div>
-    <div id="minechips" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px"></div>
-    <button id="mineOpen" class="sec" style="width:100%;margin-top:8px" onclick="mineEdit()" data-i18n="btn_mine">✏️ Свой набор карточек</button>
-    <div id="mineForm" class="hide" style="margin-top:8px">
-      <input id="mineName" maxlength="30" style="margin:0 0 6px" data-i18n-ph="ph_mine_name" placeholder="Название набора" autocomplete="off">
-      <textarea id="mineCards" rows="6" style="margin:0;width:100%;resize:vertical" data-i18n-ph="ph_mine_cards" placeholder="Карточки — каждая с новой строки или через запятую" oninput="mineUpd()"></textarea>
-      <div class="sub" id="mineCount" style="margin:4px 0 6px"></div>
-      <div class="row"><button class="sec" style="margin:0" onclick="mineClose()" data-i18n="btn_cancel">Отмена</button><button style="margin:0" onclick="mineSave()" data-i18n="btn_save">💾 Сохранить</button></div>
+    <div class="dk-group dk-mine"><div class="dk-lab" data-i18n="grp_mine">Мои наборы</div>
+      <div id="minechips" class="dk-chips" style="margin-bottom:8px"></div>
+      <button id="mineOpen" class="sec" style="width:100%;margin:0" onclick="mineEdit()" data-i18n="btn_mine">✏️ Свой набор карточек</button>
+      <div id="mineForm" class="hide mine-form">
+        <input id="mineName" maxlength="30" style="margin:0 0 8px" data-i18n-ph="ph_mine_name" placeholder="Название набора" autocomplete="off" oninput="mineErr('')">
+        <textarea id="mineCards" rows="6" style="margin:0;width:100%;resize:vertical" data-i18n-ph="ph_mine_cards" placeholder="Карточки — каждая с новой строки или через запятую" oninput="mineUpd();mineErr('')"></textarea>
+        <div class="meter" id="mineMeter" aria-hidden="true"><i></i></div>
+        <div class="mcount" id="mineCount"></div>
+        <div class="merr" id="mineErr" role="alert"></div>
+        <div class="row" style="margin-top:10px"><button class="sec" style="margin:0" onclick="mineClose()" data-i18n="btn_cancel">Отмена</button><button id="mineSaveBtn" style="margin:0" onclick="mineSave()" data-i18n="btn_save">💾 Сохранить</button></div>
+      </div>
     </div>
     <div class="row" style="margin-top:8px;align-items:center">
       <span class="sub" style="flex:1;text-align:left;margin:0" data-i18n="timer_label">⏱ Таймер раунда</span>
@@ -204,7 +235,7 @@ const UI={
     confirm_lobby:"Повернутися в лобі? Поточний раунд перерветься.",
     btn_mine:"✏️ Свій набір карток", ph_mine_name:"Назва набору (напр. Мій Харків)", ph_mine_cards:"Картки — кожна з нового рядка або через кому",
     mine_count:n=>"Карток: "+n+(n<5?" (треба мінімум 5)":""), btn_save:"💾 Зберегти", pack_no_name:"Дай набору назву",
-    pack_few_cards:"Потрібно мінімум 5 різних карток", pack_limit:"Максимум 20 своїх наборів — видали непотрібний",
+    pack_few_cards:"Потрібно мінімум 5 різних карток", grp_classic:"Класичні колоди", grp_ai:"Набори від ШІ", grp_mine:"Мої набори", deck_sum:(n,c)=>"Вибрано наборів: "+n+" · карток у грі: "+c, deck_none:"Нічого не вибрано — увімкни хоча б один набір", mine_over:"у гру підуть перші 60", pack_limit:"Максимум 20 своїх наборів — видали непотрібний",
     craft_fail:"Не вийшло згенерувати набір — спробуй інакше сформулювати тему", confirm_mine_del:n=>"Видалити набір «"+n+"»?",
     crafting:t=>"🧠 ШІ крафтить пак «"+t+"»…",
     enter_code:"Введи код", def_player:"Гравець", conn_lost:"Зв'язок втрачено, онови сторінку."
@@ -231,7 +262,7 @@ const UI={
     confirm_lobby:"Вернуться в лобби? Текущий раунд прервётся.",
     btn_mine:"✏️ Свой набор карточек", ph_mine_name:"Название набора (напр. Мой Харьков)", ph_mine_cards:"Карточки — каждая с новой строки или через запятую",
     mine_count:n=>"Карточек: "+n+(n<5?" (нужно минимум 5)":""), btn_save:"💾 Сохранить", pack_no_name:"Дай набору название",
-    pack_few_cards:"Нужно минимум 5 разных карточек", pack_limit:"Максимум 20 своих наборов — удали ненужный",
+    pack_few_cards:"Нужно минимум 5 разных карточек", grp_classic:"Классические колоды", grp_ai:"Наборы от ИИ", grp_mine:"Мои наборы", deck_sum:(n,c)=>"Выбрано наборов: "+n+" · карточек в игре: "+c, deck_none:"Ничего не выбрано — включи хотя бы один набор", mine_over:"в игру пойдут первые 60", pack_limit:"Максимум 20 своих наборов — удали ненужный",
     craft_fail:"Не вышло сгенерировать набор — попробуй сформулировать тему иначе", confirm_mine_del:n=>"Удалить набор «"+n+"»?",
     crafting:t=>"🧠 ИИ крафтит пак «"+t+"»…",
     enter_code:"Введи код", def_player:"Игрок", conn_lost:"Соединение потеряно, обнови страницу."
@@ -258,7 +289,7 @@ const UI={
     confirm_lobby:"Return to lobby? Current round will be aborted.",
     btn_mine:"✏️ My own card set", ph_mine_name:"Set name (e.g. My Kharkiv)", ph_mine_cards:"Cards — one per line or comma-separated",
     mine_count:n=>"Cards: "+n+(n<5?" (at least 5 needed)":""), btn_save:"💾 Save", pack_no_name:"Give the set a name",
-    pack_few_cards:"At least 5 different cards needed", pack_limit:"Up to 20 own sets — delete one you don't need",
+    pack_few_cards:"At least 5 different cards needed", grp_classic:"Classic decks", grp_ai:"AI sets", grp_mine:"My sets", deck_sum:(n,c)=>"Sets selected: "+n+" · cards in play: "+c, deck_none:"Nothing selected — turn on at least one set", mine_over:"only the first 60 will be used", pack_limit:"Up to 20 own sets — delete one you don't need",
     craft_fail:"Couldn't generate the set — try phrasing the theme differently", confirm_mine_del:n=>"Delete set '"+n+"'?",
     crafting:t=>"🧠 AI is crafting pack '"+t+"'…",
     enter_code:"Enter room code", def_player:"Player", conn_lost:"Connection lost, please refresh."
@@ -287,7 +318,7 @@ const UI={
     confirm_lobby:"Zurück zur Lobby? Die aktuelle Runde wird abgebrochen.",
     btn_mine:"✏️ Eigenes Kartenset", ph_mine_name:"Name des Sets (z. B. Mein Charkiw)", ph_mine_cards:"Karten — eine pro Zeile oder durch Komma getrennt",
     mine_count:n=>"Karten: "+n+(n<5?" (mindestens 5 nötig)":""), btn_save:"💾 Speichern", pack_no_name:"Gib dem Set einen Namen",
-    pack_few_cards:"Mindestens 5 verschiedene Karten nötig", pack_limit:"Höchstens 20 eigene Sets — lösche eines",
+    pack_few_cards:"Mindestens 5 verschiedene Karten nötig", grp_classic:"Klassische Decks", grp_ai:"KI-Sets", grp_mine:"Meine Sets", deck_sum:(n,c)=>"Gewählte Sets: "+n+" · Karten im Spiel: "+c, deck_none:"Nichts gewählt — schalte mindestens ein Set ein", mine_over:"nur die ersten 60 kommen ins Spiel", pack_limit:"Höchstens 20 eigene Sets — lösche eines",
     craft_fail:"Set konnte nicht erstellt werden — formuliere das Thema anders", confirm_mine_del:n=>"Set «"+n+"» löschen?",
     crafting:t=>"🧠 KI erstellt Paket «"+t+"»…",
     enter_code:"Raumcode eingeben", def_player:"Spieler", conn_lost:"Verbindung verloren, bitte aktualisieren."
@@ -852,27 +883,52 @@ function mineChipHTML(p){
 }
 let mineOld=null;
 function mineCardsList(){const seen=new Set();return document.getElementById('mineCards').value.split(/[\n,;]+/).map(s=>s.trim()).filter(s=>s&&!seen.has(s.toLowerCase())&&seen.add(s.toLowerCase()));}
-function mineUpd(){const n=mineCardsList().length,el=document.getElementById('mineCount');el.textContent=t('mine_count')(n);el.style.color=n<5?'#ff8a95':'';}
+function mineUpd(){
+  const n=mineCardsList().length,el=document.getElementById('mineCount'),mt=document.getElementById('mineMeter');
+  el.textContent=t('mine_count')(n)+(n>60?' · '+t('mine_over'):'');
+  el.className='mcount'+(n<5?' few':n>60?' over':'');
+  mt.className='meter'+(n<5?'':n>60?' over':' ok'); mt.firstChild.style.width=Math.min(100,n/60*100)+'%';
+}
+function mineErr(k){const el=document.getElementById('mineErr');const v=k?t(k):'';el.textContent=typeof v==='string'?v:'';el.classList.toggle('on',!!k);}
+let minePending=false;
+function keepSaveVisible(){ // клавиатура телефона не должна закрывать «Сохранить»
+  setTimeout(()=>{const b=document.getElementById('mineSaveBtn');if(b&&!document.getElementById('mineForm').classList.contains('hide'))b.scrollIntoView({block:'nearest',behavior:'smooth'});},320);
+}
+['mineName','mineCards'].forEach(id=>document.getElementById(id).addEventListener('focus',keepSaveVisible));
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const a=document.activeElement;if(a&&(a.id==='mineCards'||a.id==='mineName'))keepSaveVisible();});
+function deckSum(m){
+  const act=[...(m.presets||[]),...(m.custom||[]),...(m.mine||[])].filter(p=>p.active);
+  const cards=act.reduce((a,p)=>a+(p.count||0),0),el=document.getElementById('deckSum');
+  el.classList.toggle('none',!act.length);
+  el.innerHTML=act.length?t('deck_sum')(act.length,'<b>'+cards+'</b>'):esc(t('deck_none'));
+}
 function mineEdit(name,fromCraft){
   const p=name&&((lastPacks&&(fromCraft?lastPacks.custom:lastPacks.mine))||[]).find(x=>x.name===name);mineOld=(p&&!fromCraft)?p.name:null;
   document.getElementById('mineName').value=p?p.name:'';document.getElementById('mineCards').value=p?p.cards.join('\n'):'';
   document.getElementById('mineForm').classList.remove('hide');document.getElementById('mineOpen').classList.add('hide');
   mineUpd();document.getElementById(p?'mineCards':'mineName').focus();
 }
-function mineClose(){document.getElementById('mineForm').classList.add('hide');document.getElementById('mineOpen').classList.remove('hide');mineOld=null;}
+function mineClose(){document.getElementById('mineForm').classList.add('hide');document.getElementById('mineOpen').classList.remove('hide');mineOld=null;minePending=false;mineErr('');}
 function mineSave(){
   const name=document.getElementById('mineName').value.trim(),cards=mineCardsList(),st=document.getElementById('craftstatus');
-  if(!name){st.textContent=t('pack_no_name');return;}
-  if(cards.length<5){st.textContent=t('pack_few_cards');return;}
-  send({action:'spy_mine_save',name:name,cards:cards.slice(0,60),old_name:mineOld});mineClose();
+  if(!name){mineErr('pack_no_name');document.getElementById('mineName').focus();return;}
+  if(cards.length<5){mineErr('pack_few_cards');return;}
+  mineErr('');minePending=true;
+  send({action:'spy_mine_save',name:name,cards:cards.slice(0,60),old_name:mineOld}); // форма закроется, когда сервер пришлёт обновлённые наборы
+
 }
-function laterStatus(k){setTimeout(()=>{document.getElementById('craftstatus').textContent=t(k);},60);}
+function laterStatus(k){
+  if(minePending&&!document.getElementById('mineForm').classList.contains('hide')){minePending=false;mineErr(k);return;}
+  setTimeout(()=>{document.getElementById('craftstatus').textContent=t(k);},60);
+}
 function renderPacks(m){
   lastPacks=m;
   document.getElementById('presets').innerHTML=(m.presets||[]).map(p=>chipHTML(p,false)).join('');
   document.getElementById('customchips').innerHTML=(m.custom||[]).map(c=>chipHTML(c,true)).join('');
   document.getElementById('minechips').innerHTML=(m.mine||[]).map(mineChipHTML).join('');
   document.getElementById('craftstatus').textContent='';
+  deckSum(m);
+  if(minePending)mineClose();
 }
 document.getElementById('hostopts').addEventListener('click',function(e){
   const el=e.target.closest('[data-act]'); if(!el)return;
