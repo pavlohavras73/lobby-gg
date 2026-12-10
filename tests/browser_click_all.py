@@ -172,7 +172,8 @@ def setup_state(page, name, state, browser=None, helper_token=None):
                 page.wait_for_timeout(200)
                 page.evaluate("r => endRun(r)", RUN_DATA)
             elif name == "race":
-                page.evaluate("() => engine.opts.onCrash({ distance: 100, coins: 5, maxSpeed: 120 })")
+                page.evaluate("() => { startRace(); endRace(); }")
+                page.wait_for_timeout(1500)
             elif name == "space_invaders":
                 page.evaluate("() => { launchGame(1, 1, false); engine.cb.onGameOver({ score: 100, dust: 5, galaxy: 1, sector: 1 }); }")
             elif name == "tetris":

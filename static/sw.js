@@ -4,7 +4,7 @@
  * - страницы — всегда из сети; без сети — офлайн-заглушка;
  * - API, WebSocket, вход/выход — не трогаем вообще.
  */
-const CACHE = "lobby-static-v37";  // v37: 2048 2.0 — campaign (rocks, jokers, bombs, hidden paintings), daily run, boosters, tile themes
+const CACHE = "lobby-static-v38";  // v38: racing 2.0 — pseudo-3D track with curves and hills, 6 cities, career/endless/daily ghost, drift, nitro, garage
 const OFFLINE = "/games/static/offline.html";
 
 const PRECACHE = [
@@ -27,7 +27,10 @@ const PRECACHE = [
   "/games/static/icons/icon-512.png",
   "/games/static/manifest.json",
   "/games/static/manifest.webmanifest",
-  "/games/static/race/engine.js",
+  "/games/static/race.html",
+  "/games/static/race/art.js",
+  "/games/static/race/tracks.js",
+  "/games/static/race/game.js",
   "/games/static/arrows.html",
   "/games/static/arrows/gen.js",
   "/games/static/arrows/game.js",
@@ -100,7 +103,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin || !url.pathname.startsWith("/games/")) return;
 
   if (req.mode === "navigate") {
-    const fallback = url.pathname === "/games/arrows" ? "/games/static/arrows.html" : url.pathname === "/games/snake" ? "/games/static/snake.html" : url.pathname === "/games/g2048" ? "/games/static/g2048.html" : OFFLINE;
+    const fallback = url.pathname === "/games/arrows" ? "/games/static/arrows.html" : url.pathname === "/games/snake" ? "/games/static/snake.html" : url.pathname === "/games/g2048" ? "/games/static/g2048.html" : url.pathname === "/games/race" ? "/games/static/race.html" : OFFLINE;
     e.respondWith(fetch(req).catch(() => caches.match(fallback)));
     return;
   }

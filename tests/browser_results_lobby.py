@@ -46,8 +46,9 @@ def test_raskol(b, token):
 
 
 def test_race(b, token):
+    """Гонки 2.0: своё окно итогов. «Ещё раз» запускает новый заезд, «Меню» возвращает в меню игры, оттуда «‹ Игры» ведёт в /games/."""
     fails = 0
-    for button in ("lobbyResultsLobbyBtn", "lobbyResultsRematchBtn"):
+    for button in ("mRetry", "mMenu"):
         ctx = b.new_context(viewport={"width": 1280, "height": 800})
         ctx.add_cookies([{"name": "jsession", "value": token, "url": BASE}])
         ctx.add_init_script("localStorage.setItem('jg_rules_seen_race','1')")
@@ -56,19 +57,18 @@ def test_race(b, token):
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto(BASE + "/race", wait_until="networkidle")
         pg.wait_for_timeout(600)
-        pg.evaluate("() => engine.opts.onCrash({ distance: 100, coins: 5, maxSpeed: 120 })")
-        pg.wait_for_timeout(500)
+        pg.evaluate("() => { startRace(); endRace(); }")
+        pg.wait_for_selector("#modal.on #" + button, timeout=5000)
         pg.click("#" + button)
         pg.wait_for_timeout(700)
-        if button == "lobbyResultsLobbyBtn":
-            ok = ("/games" in pg.url) and not errs
+        if button == "mMenu":
+            pg.click("#home a.back")
+            pg.wait_for_timeout(700)
+            ok = pg.url.rstrip("/").endswith("/games") and not errs
             info = {"url": pg.url}
         else:
-            st = pg.evaluate("""() => ({
-                running: engine.running,
-                resOpen: !!document.querySelector('#lobbyResultsModal.open')
-            })""")
-            ok = st["running"] and (not st["resOpen"]) and not errs
+            st = pg.evaluate("() => ({ running: window.engine.running, modal: !!document.querySelector('#modal.on') })")
+            ok = st["running"] and not st["modal"] and not errs
             info = st
         fails += not ok
         print(("✅" if ok else "❌"), "race", button, info, errs[:2], flush=True)

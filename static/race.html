@@ -1,473 +1,328 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title data-i18n="title">Неоновые Гонки</title>
-  <link rel="icon" type="image/svg+xml" href="/games/static/favicon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="/games/static/theme.css">
-  <link rel="stylesheet" href="/games/static/game-ui.css">
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      background: #040610;
-      overflow: hidden;
-      touch-action: none;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      height: 100vh;
-      height: 100dvh;
-      margin: 0;
-      padding: max(6px, var(--sat)) max(10px, var(--sar)) max(8px, var(--sab)) max(10px, var(--sal));
-      font-family: 'Inter', system-ui, sans-serif;
-      color: var(--text);
-      -webkit-user-select: none;
-      user-select: none;
-    }
-    .game-topbar { max-width: 440px; width: 100%; margin-bottom: 4px; flex: none; }
-    .hud-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      width: 100%; max-width: 440px; margin: 2px auto 4px; flex: none; flex-wrap: wrap;
-    }
-    .langbar {
-      display: flex; gap: 3px; background: rgba(255,255,255,.05);
-      border: 1px solid var(--border); border-radius: 999px; padding: 3px;
-    }
-    .langbar button {
-      width: auto; border: 0; background: transparent; color: var(--muted);
-      font: inherit; font-weight: 800; font-size: 11px; padding: 4px 8px;
-      border-radius: 999px; cursor: pointer;
-    }
-    .langbar button.active { background: var(--crimson); color: #fff; box-shadow: 0 0 12px rgba(255,34,56,.4); }
-    #laneSelect {
-      width: auto; margin: 0; padding: 5px 22px 5px 8px; font-size: 11.5px; font-weight: 700;
-      border-radius: 10px;
-    }
-    .score-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      background: rgba(255,255,255,.06); border: 1px solid var(--border-hi);
-      border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 12px; white-space: nowrap;
-    }
-    .canvas-container {
-      position: relative; flex: 1; width: 100%; max-width: 440px; min-height: 0;
-      margin: 4px 0; border-radius: 18px; overflow: hidden;
-      border: 1px solid rgba(56,189,248,.28);
-      box-shadow: 0 0 32px rgba(14,165,233,.18), 0 12px 30px rgba(0,0,0,.65);
-      background: #040615;
-    }
-    #gameCanvas {
-      width: 100%; height: 100%; display: block;
-    }
-    .race-hud {
-      position: absolute; top: 8px; left: 8px; right: 8px; z-index: 5;
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 1.25fr; gap: 6px;
-      pointer-events: none;
-    }
-    .rh-box {
-      background: rgba(8, 12, 24, 0.72); border: 1px solid rgba(255,255,255,.14);
-      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-      border-radius: 10px; padding: 4px 6px; text-align: center;
-    }
-    .rh-l { font-size: 9px; text-transform: uppercase; letter-spacing: .4px; color: #94a3b8; font-weight: 800; }
-    .rh-v { font-size: 13px; font-weight: 900; color: #fff; white-space: nowrap; }
-    .nitro-bar {
-      width: 100%; height: 6px; border-radius: 999px; margin-top: 4px;
-      background: rgba(255,255,255,.12); overflow: hidden;
-    }
-    .nitro-fill {
-      height: 100%; width: 45%; border-radius: 999px;
-      background: linear-gradient(90deg, #38bdf8, #a855f7, #f43f5e);
-      transition: width .08s linear;
-    }
-    .biome-toast {
-      position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 6;
-      background: rgba(8,12,26,.8); border: 1px solid rgba(56,189,248,.35);
-      border-radius: 999px; padding: 4px 12px; font-size: 11px; font-weight: 800; color: #bae6fd;
-      pointer-events: none; opacity: 0; transition: opacity .25s ease; white-space: nowrap;
-    }
-    .biome-toast.show { opacity: 1; }
-    .controls {
-      display: grid; grid-template-columns: 1fr 0.85fr 1fr; gap: 10px;
-      width: 100%; max-width: 440px; padding: 4px 0 2px; flex: none;
-    }
-    .control-button {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: var(--text); border-radius: 16px; padding: 14px 0;
-      font-size: 1.5em; font-weight: 900; cursor: pointer;
-      display: flex; justify-content: center; align-items: center; gap: 6px;
-      box-shadow: var(--inner); margin: 0;
-      transition: transform .08s, background .12s, border-color .12s;
-    }
-    .control-button:active {
-      transform: scale(0.93);
-      background: rgba(255, 34, 56, 0.24);
-      border-color: var(--crimson);
-    }
-    .nitro-btn {
-      font-size: 13px; letter-spacing: .5px; color: #bae6fd;
-      border-color: rgba(56, 189, 248, 0.3);
-      background: rgba(14, 165, 233, 0.12);
-    }
-    .nitro-btn.ready {
-      color: #fff; border-color: #38bdf8;
-      background: linear-gradient(135deg, rgba(14,165,233,.42), rgba(168,85,247,.38));
-      box-shadow: 0 0 18px rgba(56,189,248,.32);
-    }
-    .nitro-btn:disabled { opacity: .45; cursor: not-allowed; }
-    @media (max-width: 360px) {
-      .langbar button { font-size: 10px; padding: 3px 6px; }
-      #laneSelect { font-size: 11px; padding: 4px 20px 4px 6px; }
-      .score-pill { font-size: 11px; padding: 3px 8px; }
-      .rh-v { font-size: 11.5px; }
-      .control-button { padding: 11px 0; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-i18n="page_title">Гонки — Lobby.gg</title>
+<link rel="icon" type="image/svg+xml" href="/games/static/favicon.svg">
+<link rel="stylesheet" href="/games/static/theme.css">
+<meta name="theme-color" content="#07070c">
+<style>
+  :root {
+    --bg: #07070c; --panel: rgba(17,16,26,.94); --line: rgba(255,255,255,.11); --text: #f5f4fb; --dim: #9d9bb0;
+    --hot: #ff2e63; --acid: #c6ff3d; --cyan: #3de2ff; --gold: #ffd23f; --violet: #b26bff;
+    --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+    --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body.playing { touch-action: none; }
+  nav, footer, .bottom-nav, #tab-bar, .app-tab-bar { display: none !important; }
+  body::before, body::after { display: none !important; animation: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; width: auto; margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 0;
+    background: none; box-shadow: none; letter-spacing: normal; overflow: visible; transition: transform .12s; }
+  button::after { content: none; }
+  button:not(:disabled):hover { transform: none; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; z-index: 0; }
+
+  /* ── HUD ── */
+  #hud { position: fixed; left: 0; right: 0; top: 0; z-index: 10; display: none; align-items: flex-start; gap: 10px;
+    padding: calc(10px + var(--st)) calc(12px + var(--sr)) 6px calc(12px + var(--sl)); pointer-events: none; }
+  body.playing #hud { display: flex; }
+  .hb { pointer-events: auto; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; flex: none;
+    background: rgba(10,10,16,.7); border: 1px solid var(--line); font-size: 15px; font-weight: 900; }
+  body.modal #bPause { visibility: hidden; }
+  .hmid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  #hMode { font-size: 11px; font-weight: 800; color: #d5d3e4; letter-spacing: .05em; text-transform: uppercase; text-shadow: 1px 1px 0 #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  #hA { font-size: 26px; font-weight: 1000; line-height: 1.05; text-shadow: 3px 3px 0 var(--hot); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #hA.warn { color: var(--hot); text-shadow: 2px 2px 0 #000; animation: blink .5s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .55; } }
+  #hB { font-size: 13px; font-weight: 900; color: var(--acid); text-shadow: 1px 1px 0 #000; white-space: nowrap; }
+  .spd { text-align: right; min-width: 70px; }
+  #kmh { font-size: 30px; font-weight: 1000; line-height: 1; font-style: italic; text-shadow: 3px 3px 0 #000; font-variant-numeric: tabular-nums; }
+  .spd small { display: block; font-size: 10px; font-weight: 900; color: var(--dim); letter-spacing: .1em; }
+  #coinsH { font-size: 13px; font-weight: 900; color: var(--gold); margin-top: 4px; text-shadow: 1px 1px 0 #000; }
+  #drift { position: fixed; left: 50%; top: calc(108px + var(--st)); transform: translateX(-50%) scale(.6); z-index: 11; opacity: 0; pointer-events: none;
+    font-size: 26px; font-weight: 1000; color: var(--violet); text-shadow: 3px 3px 0 #000; transition: opacity .15s, transform .15s; white-space: nowrap; }
+  #drift.on { opacity: 1; transform: translateX(-50%) scale(1); }
+  #big { position: fixed; left: 0; right: 0; top: 34%; z-index: 12; text-align: center; pointer-events: none; opacity: 0;
+    font-size: clamp(54px, 18vw, 120px); font-weight: 1000; font-style: italic; color: var(--acid); text-shadow: 5px 5px 0 var(--hot), 10px 10px 0 rgba(0,0,0,.5); }
+  #big.on { animation: bigIn .9s ease-out both; }
+  @keyframes bigIn { 0% { opacity: 0; transform: scale(2.2) rotate(-6deg); } 20% { opacity: 1; transform: scale(1) rotate(-4deg); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(.9) rotate(-4deg); } }
+
+  .pad { position: fixed; z-index: 10; display: none; bottom: calc(18px + var(--sb)); width: 84px; height: 84px; border-radius: 50%;
+    place-items: center; font-weight: 1000; font-size: 12px; letter-spacing: .05em; text-transform: uppercase;
+    background: rgba(14,14,22,.78); border: 2.5px solid var(--c); box-shadow: 0 4px 0 rgba(0,0,0,.45); color: var(--c); overflow: hidden; }
+  body.playing .pad { display: grid; }
+  body.modal .pad { visibility: hidden; }
+  .pad span { position: relative; z-index: 1; text-shadow: 1px 1px 0 #000; }
+  .pad .ic { font-size: 26px; display: block; line-height: 1; }
+  .pad:active { transform: scale(.92); }
+  #bDrift { left: calc(16px + var(--sl)); --c: var(--violet); }
+  #bNitro { right: calc(16px + var(--sr)); --c: var(--cyan); }
+  #nitroFill { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(61,226,255,.55), rgba(61,226,255,.15)); transform-origin: bottom; transform: scaleY(0); transition: transform .2s; }
+  #bNitro:not(.ready) { opacity: .6; }
+  #bNitro.on { background: rgba(61,226,255,.35); }
+  #steerTip { position: fixed; left: 50%; bottom: calc(118px + var(--sb)); transform: translateX(-50%); z-index: 9; display: none; pointer-events: none;
+    font-size: 12px; font-weight: 800; color: #d5d3e4; text-shadow: 1px 1px 0 #000; white-space: nowrap; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
+    animation: tipOut .6s 5s forwards; }
+  @keyframes tipOut { to { opacity: 0; } }
+  body.playing #steerTip { display: block; }
+  @media (pointer: fine) { body.playing #steerTip { display: none; } }
+
+  /* ── экраны ── */
+  .screen { position: fixed; inset: 0; z-index: 20; display: none; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: calc(14px + var(--st)) calc(16px + var(--sr)) calc(24px + var(--sb)) calc(16px + var(--sl));
+    background: linear-gradient(180deg, rgba(7,7,12,0) 30%, rgba(7,7,12,.95) 70%), radial-gradient(110% 60% at 50% 30%, #4a0d5c 0%, #1b0636 45%, var(--bg) 80%); }
+  .screen.on { display: block; }
+  #home::before { content: ""; position: absolute; left: 0; right: 0; top: 18%; height: 26%; pointer-events: none;
+    background: repeating-linear-gradient(180deg, transparent 0 9px, rgba(255,46,99,.13) 9px 11px); mask: radial-gradient(60% 100% at 50% 100%, #000, transparent); }
+  .wrapc { max-width: 480px; margin: 0 auto; position: relative; }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .top h2 { margin: 0; font-size: 22px; font-weight: 1000; text-transform: uppercase; letter-spacing: .05em; flex: 1; }
+  .back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: rgba(10,10,16,.7); font-weight: 800; font-size: 14px; text-decoration: none; color: var(--text); }
+  .htop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .langbar { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(18,18,26,.9); border: 1px solid var(--line); }
+  .langbar button { font-weight: 800; font-size: 11px; padding: 0 9px; min-height: 36px; border-radius: 999px; color: var(--dim); letter-spacing: .03em; }
+  @media (pointer: coarse) { .langbar button { min-height: 44px; min-width: 44px; } }
+  .langbar button.active { background: var(--hot); color: #fff; box-shadow: 0 0 12px rgba(255,46,99,.45); }
+  .logo { margin: 3vh 0 0; text-align: center; }
+  .logo h1 { margin: 0; font-size: clamp(54px, 17vw, 112px); font-weight: 1000; font-style: italic; line-height: .9; letter-spacing: -.02em;
+    color: var(--cyan); text-shadow: 4px 4px 0 var(--hot), 9px 9px 0 rgba(0,0,0,.6); transform: rotate(-5deg); }
+  .logo p { color: #cfcde0; max-width: 350px; margin: 12px auto 0; font-size: 14px; line-height: 1.45; }
+  #homeCar { display: block; width: 100%; height: 130px; margin-top: 6px; }
+  .modes { display: grid; gap: 10px; margin-top: 8px; }
+  .mode { display: grid; grid-template-columns: 54px 1fr auto; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; border-radius: 18px;
+    background: rgba(14,14,22,.9); border: 1px solid var(--line); box-shadow: 0 10px 26px rgba(0,0,0,.4); position: relative; overflow: hidden; }
+  .mode::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c); box-shadow: 0 0 14px var(--c); }
+  .mode:active { transform: scale(.98); }
+  .mode .ic { width: 54px; height: 54px; border-radius: 15px; display: grid; place-items: center; font-size: 28px;
+    background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+  .mode b { display: block; font-size: 18px; font-weight: 1000; text-transform: uppercase; letter-spacing: .03em; }
+  .mode small { display: block; color: var(--dim); font-size: 12.5px; line-height: 1.3; margin-top: 2px; }
+  .mode .val { font-size: 12px; font-weight: 900; color: var(--c); white-space: nowrap; text-align: right; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin-top: 14px; }
+  .sub { min-height: 44px; min-width: 44px; padding: 10px 16px; border-radius: 14px; font-weight: 800; border: 1px solid var(--line); background: rgba(14,14,22,.9);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .money { color: var(--gold); font-weight: 1000; }
+  .count { text-align: center; color: #cfcde0; font-size: 12.5px; margin-top: 12px; }
+  .cta { display: block; margin: 18px auto 0; min-width: 230px; padding: 16px 28px; border-radius: 17px; font-weight: 1000; font-size: 18px; letter-spacing: .05em;
+    text-transform: uppercase; color: #0a0a10; background: var(--acid); box-shadow: 0 6px 0 #6f9a17, 0 0 30px rgba(198,255,61,.3); }
+  .cta:active { transform: translateY(4px); box-shadow: 0 2px 0 #6f9a17; }
+  .cta:disabled { opacity: .45; }
+
+  .city { margin-top: 16px; }
+  .cname { font-size: 15px; font-weight: 1000; text-transform: uppercase; letter-spacing: .08em; color: var(--c); text-shadow: 0 0 12px var(--c); }
+  .evs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+  .ev { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border-radius: 14px; background: rgba(14,14,22,.9); border: 1px solid var(--line); }
+  .ev .ico { font-size: 22px; }
+  .ev b { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; }
+  .ev .st { font-size: 12px; color: var(--gold); letter-spacing: 1px; }
+  .ev.locked { opacity: .35; }
+
+  #gPrev { display: block; width: 100%; height: 170px; }
+  .gnav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+  .gnav h3 { margin: 0; font-size: 24px; font-weight: 1000; font-style: italic; text-transform: uppercase; text-align: center; flex: 1; }
+  .gnav small { display: block; font-size: 11px; color: var(--dim); font-style: normal; font-weight: 800; }
+  .srow { display: grid; grid-template-columns: 84px 1fr auto auto; gap: 8px; align-items: center; margin-top: 10px; font-size: 12.5px; font-weight: 800; }
+  .bar { height: 8px; border-radius: 8px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--cyan), var(--acid)); }
+  .lv { color: var(--acid); letter-spacing: 1px; font-size: 11px; }
+  .upb { min-height: 34px; padding: 0 10px; border-radius: 10px; background: rgba(255,210,63,.15); border: 1px solid rgba(255,210,63,.5); color: var(--gold); font-weight: 900; font-size: 12px; }
+  .upb:disabled { opacity: .35; }
+  .mx { color: var(--dim); font-size: 11px; }
+  #gPaints { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+  #gPaints.dis { opacity: .35; }
+  .sw { width: 36px; height: 36px; border-radius: 50%; background: var(--p); border: 2px solid rgba(255,255,255,.2); }
+  .sw.on { border-color: #fff; box-shadow: 0 0 0 3px var(--acid); }
+  @media (pointer: coarse) { .sw { width: 44px; height: 44px; } }
+
+  #modal { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; background: rgba(7,7,12,.6); padding: 16px; }
+  #modal.on { display: grid; }
+  .card { width: min(360px, 100%); border-radius: 24px; padding: 22px 20px 18px; background: var(--panel); border: 1px solid var(--line); text-align: center;
+    box-shadow: 0 24px 70px rgba(0,0,0,.6); animation: up .35s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes up { from { transform: translateY(30px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+  .card h3 { margin: 0; font-size: 26px; font-weight: 1000; text-transform: uppercase; font-style: italic; text-wrap: balance; }
+  .card .pname { color: var(--acid); font-size: 14px; font-weight: 800; margin-top: 4px; }
+  .card .badge { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; background: var(--hot); font-weight: 900; font-size: 13px; }
+  .card .big { margin: 8px 0 2px; }
+  .card .big b { display: block; font-size: 42px; font-weight: 1000; line-height: 1.05; text-shadow: 4px 4px 0 var(--hot); }
+  .card .big small { color: var(--dim); font-size: 13px; font-weight: 800; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+  .chips span { font-size: 12.5px; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid var(--line); }
+  .stars { display: flex; justify-content: center; gap: 8px; margin: 12px 0 2px; font-size: 34px; }
+  .stars span { filter: grayscale(1); opacity: .25; }
+  .stars span.on { filter: none; opacity: 1; animation: pop .45s cubic-bezier(.2,1.7,.4,1) both; }
+  @keyframes pop { from { transform: scale(.2) rotate(-25deg); } to { transform: none; } }
+  .card .btns { display: grid; gap: 10px; margin-top: 16px; }
+  .card .btns > * { margin: 0 !important; width: 100%; }
+  .card .btns .cta { min-width: 0; padding: 14px; font-size: 17px; }
+  .card .share { border-color: rgba(61,226,255,.34); background: rgba(61,226,255,.1); }
+  .card .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card .pair .sub { padding: 11px 8px; }
+  .card p { color: #cfcde0; margin: 10px 0 0; font-size: 14.5px; line-height: 1.4; }
+  .card p.tip { color: var(--dim); font-size: 13px; }
+  #toast { position: fixed; left: 50%; top: calc(150px + var(--st)); transform: translateX(-50%); z-index: 15; max-width: calc(100vw - 24px);
+    padding: 7px 16px; border-radius: 18px; background: rgba(10,10,16,.88); border: 1px solid var(--cyan); font-size: 15px; font-weight: 1000; font-style: italic; color: var(--cyan);
+    text-align: center; overflow-wrap: break-word; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .card, .stars span.on, #big.on { animation: none; } #big.on { opacity: 1; } .logo h1 { transform: none; } #hA.warn { animation: none; } }
+</style>
 </head>
 <body>
-<header class="game-topbar">
-  <a href="/games/" class="top-back" data-i18n="back_btn">‹ Игры</a>
-  <div class="topbar-title" data-i18n="page_title">🏎️ Гонки</div>
-  <button type="button" id="rulesBtn" class="top-icon-btn" onclick="window.LobbyUI ? LobbyUI.rules('race') : document.getElementById('rulesModal').style.display='flex'" title="Правила" data-i18n-title="rules_title">i</button>
-</header>
+<canvas id="cv" data-i18n-aria="board" aria-label="track"></canvas>
 
-<div id="rulesModal" data-dismiss="backdrop" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.74);align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(5px)">
-  <div style="max-width:380px;width:100%;background:#15151b;border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:20px;text-align:left">
-    <div style="font-size:19px;font-weight:800;margin-bottom:10px" data-i18n="rules_title">🏎️ Гонки — правила</div>
-    <div style="font-size:14px;line-height:1.6;color:#d8d8de" data-i18n="rules_body">Объезжай машины и барьеры свайпами, стрелками или кнопками. Собирай 🪙 монеты для бонусной дистанции и заряда ⚡ Нитро!</div>
-    <button type="button" onclick="document.getElementById('rulesModal').style.display='none'" style="margin-top:16px;width:100%;padding:11px;border-radius:10px;border:none;background:var(--crimson,#e0102e);color:#fff;font-weight:700;cursor:pointer" data-i18n="rules_ok">Понятно 👍</button>
-  </div>
+<div id="hud">
+  <button class="hb" id="bPause" type="button" data-i18n-aria="pause" aria-label="pause">❚❚</button>
+  <div class="hmid"><div id="hMode"></div><div id="hA"></div><div id="hB"></div></div>
+  <div class="spd"><div id="kmh">0</div><small data-i18n="kmh">КМ/Ч</small><div id="coinsH"></div></div>
 </div>
+<div id="drift"></div>
+<div id="big" aria-live="polite"></div>
+<button class="pad" id="bDrift" type="button" data-i18n-aria="drift_btn" aria-label="drift"><span><span class="ic">🌀</span><span data-i18n="drift_btn">Дрифт</span></span></button>
+<button class="pad" id="bNitro" type="button" data-i18n-aria="nitro_btn" aria-label="nitro"><i id="nitroFill"></i><span><span class="ic">⚡</span><span data-i18n="nitro_btn">Нитро</span></span></button>
+<div id="steerTip" data-i18n="steer_tip">Держи палец слева или справа — руль</div>
+<div id="toast" aria-live="polite"></div>
 
-<div class="hud-bar">
-  <div class="langbar" id="langbar">
-    <button type="button" data-lang="uk">УКР</button>
-    <button type="button" data-lang="ru">РУС</button>
-    <button type="button" data-lang="en">ENG</button>
-    <button type="button" data-lang="de">DEU</button>
-  </div>
-  <select id="laneSelect" data-i18n-title="lanes_title" title="Кол-во полос">
-    <option value="2" data-i18n="lane_2">2 полосы</option>
-    <option value="3" data-i18n="lane_3">3 полосы</option>
-    <option value="4" data-i18n="lane_4">4 полосы</option>
-  </select>
-  <div class="score-pill">🏆 <span id="best-display">0</span><span data-i18n="score_suffix">м</span></div>
-</div>
-
-<div class="canvas-container" id="canvasContainer">
-  <canvas id="gameCanvas"></canvas>
-  <div class="race-hud">
-    <div class="rh-box"><div class="rh-l" data-i18n="hud_dist">Дист.</div><div class="rh-v"><span id="score-display">0</span><span data-i18n="score_suffix">м</span></div></div>
-    <div class="rh-box"><div class="rh-l" data-i18n="hud_spd">Скор.</div><div class="rh-v"><span id="hudSpeed">125</span></div></div>
-    <div class="rh-box"><div class="rh-l" data-i18n="hud_coins">Монеты</div><div class="rh-v">🪙 <span id="hudCoins">0</span></div></div>
-    <div class="rh-box">
-      <div class="rh-l" data-i18n="hud_nitro">Нитро</div>
-      <div class="nitro-bar"><div class="nitro-fill" id="nitroFill"></div></div>
+<section class="screen on" id="home">
+  <div class="wrapc">
+    <div class="htop"><a class="back" href="/games/" data-i18n="back">‹ Игры</a>
+      <button type="button" id="rulesBtn" class="hb" onclick="window.LobbyUI && LobbyUI.rules('race')" data-i18n-aria="rules" aria-label="rules">?</button>
+      <div class="langbar" id="langbar"><button type="button" data-lang="uk">УКР</button><button type="button" data-lang="ru">РУС</button><button type="button" data-lang="en">ENG</button><button type="button" data-lang="de">DEU</button></div></div>
+    <div class="logo"><h1 data-i18n="logo">ГОНКИ</h1><p data-i18n="pitch"></p></div>
+    <canvas id="homeCar" aria-hidden="true"></canvas>
+    <div class="modes">
+      <button class="mode" id="mCareer" type="button" style="--c:var(--cyan)"><span class="ic">🏁</span><span><b data-i18n="m_career">Карьера</b><small data-i18n="m_career_d"></small></span><span class="val" id="mCareerV"></span></button>
+      <button class="mode" id="mEndless" type="button" style="--c:var(--hot)"><span class="ic">🛣️</span><span><b data-i18n="m_endless">Бесконечная трасса</b><small data-i18n="m_endless_d"></small></span><span class="val" id="mEndlessV"></span></button>
+      <button class="mode" id="mDaily" type="button" style="--c:var(--gold)"><span class="ic">👻</span><span><b data-i18n="m_daily">Заезд дня</b><small data-i18n="m_daily_d"></small></span><span class="val" id="mDailyV"></span></button>
     </div>
+    <div class="opts"><button class="sub" id="bGarage" type="button">🔧 <span data-i18n="garage">Гараж</span> · <span class="money" id="coinsHome"></span></button></div>
+    <div class="count" id="keysTip" data-i18n="keys_tip"></div>
   </div>
-  <div class="biome-toast" id="biomeToast"></div>
-</div>
+</section>
 
-<div class="controls">
-  <button type="button" class="control-button" id="leftButton" aria-label="Left">
-    <svg viewBox="0 0 24 24" width="26" height="26"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </button>
-  <button type="button" class="control-button nitro-btn" id="nitroButton">⚡ NITRO</button>
-  <button type="button" class="control-button" id="rightButton" aria-label="Right">
-    <svg viewBox="0 0 24 24" width="26" height="26"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </button>
-</div>
+<section class="screen" id="career">
+  <div class="wrapc">
+    <div class="top"><button class="hb" id="bCrBack" type="button" data-i18n-aria="back_menu" aria-label="back">‹</button><h2 data-i18n="m_career">Карьера</h2></div>
+    <div id="crList"></div>
+  </div>
+</section>
 
-<script src="/games/static/ui.js" fetchpriority="low"></script>
-<script src="/games/static/arcade_fx.js" fetchpriority="low"></script>
-<script src="/games/static/race/engine.js" fetchpriority="low"></script>
-<script src="/games/static/sfx.js" fetchpriority="low"></script>
+<section class="screen" id="garage">
+  <div class="wrapc">
+    <div class="top"><button class="hb" id="bGBack" type="button" data-i18n-aria="back_menu" aria-label="back">‹</button><h2 data-i18n="garage">Гараж</h2><span class="money" id="gCoins"></span></div>
+    <canvas id="gPrev" aria-hidden="true"></canvas>
+    <div class="gnav"><button class="hb" id="gPrevB" type="button" data-i18n-aria="prev_car" aria-label="prev">‹</button><h3><span id="gName"></span><small id="gIdx"></small></h3><button class="hb" id="gNextB" type="button" data-i18n-aria="next_car" aria-label="next">›</button></div>
+    <div id="gStats"></div>
+    <div id="gPaints"></div>
+    <button class="cta" id="gAct" type="button"></button>
+  </div>
+</section>
+
+<div id="modal"><div class="card" id="mCard"></div></div>
+
+<script src="/games/static/ui.js"></script>
+<script src="/games/static/sfx.js"></script>
+<script src="/games/static/arcade_fx.js"></script>
+<script src="/games/static/race/art.js"></script>
+<script src="/games/static/race/tracks.js"></script>
 <script>
-const UI = {
-  uk: {
-    title: "Неонові Перегони — Lobby.gg",
-    rules_title: "🏎️ Перегони — правила",
-    rules_body: "Об'їжджай машини та бар'єри свайпами, стрілками чи кнопками. Збирай 🪙 монети для бонусної дистанції та заряду ⚡ Нітро!",
-    rules_ok: "Зрозуміло 👍",
-    back_btn: "‹ Ігри",
-    page_title: "🏎️ Перегони",
-    lanes_title: "Кіл-ть смуг",
-    lane_2: "2 смуги",
-    lane_3: "3 смуги",
-    lane_4: "4 смуги",
-    hud_dist: "Дист.",
-    hud_spd: "Швидк.",
-    hud_coins: "Монети",
-    hud_nitro: "Нітро",
-    score_suffix: "м",
-    biome_city: "🌃 Нічне місто",
-    biome_desert: "🏜️ Західний каньйон",
-    biome_coast: "🌴 Прибережна траса",
-    over_title: "Аварія на трасі!",
-    stat_coins: "🪙 Монети",
-    stat_maxspd: "⚡ Макс. км/год"
-  },
-  ru: {
-    title: "Неоновые Гонки — Lobby.gg",
-    rules_title: "🏎️ Гонки — правила",
-    rules_body: "Объезжай машины и барьеры свайпами, стрелками или кнопками. Собирай 🪙 монеты для бонусной дистанции и заряда ⚡ Нитро!",
-    rules_ok: "Понятно 👍",
-    back_btn: "‹ Игры",
-    page_title: "🏎️ Гонки",
-    lanes_title: "Кол-во полос",
-    lane_2: "2 полосы",
-    lane_3: "3 полосы",
-    lane_4: "4 полосы",
-    hud_dist: "Дист.",
-    hud_spd: "Скор.",
-    hud_coins: "Монеты",
-    hud_nitro: "Нитро",
-    score_suffix: "м",
-    biome_city: "🌃 Ночной город",
-    biome_desert: "🏜️ Закатный каньон",
-    biome_coast: "🌴 Прибрежная трасса",
-    over_title: "Авария на трассе!",
-    stat_coins: "🪙 Монеты",
-    stat_maxspd: "⚡ Макс. км/ч"
-  },
-  en: {
-    title: "Neon Racing — Lobby.gg",
-    rules_title: "🏎️ Racing — rules",
-    rules_body: "Dodge traffic and roadblocks using swipes, arrows, or buttons. Collect 🪙 coins for bonus distance and ⚡ Nitro charge!",
-    rules_ok: "Got it 👍",
-    back_btn: "‹ Games",
-    page_title: "🏎️ Racing",
-    lanes_title: "Lanes",
-    lane_2: "2 lanes",
-    lane_3: "3 lanes",
-    lane_4: "4 lanes",
-    hud_dist: "Dist.",
-    hud_spd: "Speed",
-    hud_coins: "Coins",
-    hud_nitro: "Nitro",
-    score_suffix: "m",
-    biome_city: "🌃 Neon City",
-    biome_desert: "🏜️ Sunset Canyon",
-    biome_coast: "🌴 Coastal Highway",
-    over_title: "Wrecked!",
-    stat_coins: "🪙 Coins",
-    stat_maxspd: "⚡ Top km/h"
-  },
-  de: {
-    title: "Neon Racing — Lobby.gg",
-    rules_title: "🏎️ Racing — Regeln",
-    rules_body: "Weiche Fahrzeugen und Barrieren per Wischgeste, Pfeilen oder Tasten aus. Sammle 🪙 Münzen für Extrastrecke und ⚡ Nitro!",
-    rules_ok: "Verstanden 👍",
-    back_btn: "‹ Spiele",
-    page_title: "🏎️ Racing",
-    lanes_title: "Spuren",
-    lane_2: "2 Spuren",
-    lane_3: "3 Spuren",
-    lane_4: "4 Spuren",
-    hud_dist: "Strecke",
-    hud_spd: "Tempo",
-    hud_coins: "Münzen",
-    hud_nitro: "Nitro",
-    score_suffix: "m",
-    biome_city: "🌃 Neon-Stadt",
-    biome_desert: "🏜️ Sonnen-Canyon",
-    biome_coast: "🌴 Küstenstraße",
-    over_title: "Unfall!",
-    stat_coins: "🪙 Münzen",
-    stat_maxspd: "⚡ Max km/h"
-  }
-};
-
-let LANG = localStorage.getItem('jg_lang') || 'ru';
-if (!UI[LANG]) LANG = 'ru';
-const t = k => (UI[LANG] && UI[LANG][k] !== undefined) ? UI[LANG][k] : (UI.ru[k] || k);
-const IS_DEBUG = location.search.includes('debug=1');
-
-function applyUI() {
-  document.documentElement.lang = LANG;
-  document.querySelectorAll('[data-i18n]').forEach(el => {
-    const v = t(el.dataset.i18n);
-    if (typeof v !== 'string') return;
-    if (el.tagName.toLowerCase() === 'title') document.title = v;
-    else el.textContent = v;
-  });
-  document.querySelectorAll('[data-i18n-title]').forEach(el => el.title = t(el.dataset.i18nTitle));
-  document.querySelectorAll('#langbar button').forEach(b => b.classList.toggle('active', b.dataset.lang === LANG));
-  if (window.ArcadeFX) ArcadeFX.refreshI18n(LANG);
-}
-
-let savedLanes = parseInt(localStorage.getItem('race-lanes') || '3', 10);
-if (savedLanes < 2 || savedLanes > 4 || Number.isNaN(savedLanes)) savedLanes = 3;
-const laneSelect = document.getElementById('laneSelect');
-laneSelect.value = String(savedLanes);
-
-const scoreEl = document.getElementById('score-display');
-const speedEl = document.getElementById('hudSpeed');
-const coinsEl = document.getElementById('hudCoins');
-const nitroFillEl = document.getElementById('nitroFill');
-const nitroBtn = document.getElementById('nitroButton');
-const bestEl = document.getElementById('best-display');
-const biomeToastEl = document.getElementById('biomeToast');
-let biomeToastTimer = 0;
-
-function showBiomeToast(id) {
-  biomeToastEl.textContent = t('biome_' + id);
-  biomeToastEl.classList.add('show');
-  clearTimeout(biomeToastTimer);
-  biomeToastTimer = setTimeout(() => biomeToastEl.classList.remove('show'), 2200);
-}
-
-function updateBestLabel() {
-  bestEl.textContent = localStorage.getItem('jg_best_race') || localStorage.getItem('jg_race_best') || '0';
-}
-
-const canvas = document.getElementById('gameCanvas');
-const engine = new window.RaceEngine(canvas, {
-  numLanes: savedLanes,
-  onHud: h => {
-    scoreEl.textContent = h.distance;
-    speedEl.textContent = h.speed;
-    coinsEl.textContent = h.coins;
-    nitroFillEl.style.width = Math.round(h.nitro) + '%';
-    const canNitro = !h.nitroActive && h.nitro >= 35;
-    nitroBtn.disabled = !canNitro;
-    nitroBtn.classList.toggle('ready', canNitro);
-  },
-  onBiomeChange: (idx, id) => {
-    showBiomeToast(id);
-  },
-  onCoin: () => {
-    if (window.LobbyUI) LobbyUI.sound('click');
-  },
-  onCrashSound: () => {
-    if (window.LobbyUI) LobbyUI.sound('err');
-  },
-  onCrash: info => {
-    const prevBest = parseInt(localStorage.getItem('jg_best_race') || localStorage.getItem('jg_race_best') || '0', 10);
-    const isNewRecord = !IS_DEBUG && info.distance > prevBest && info.distance > 0;
-    const best = isNewRecord ? info.distance : Math.max(prevBest, IS_DEBUG ? 0 : info.distance);
-    if (!IS_DEBUG) {
-      localStorage.setItem('jg_best_race', String(best));
-      localStorage.setItem('jg_race_best', String(best));
-      updateBestLabel();
-    }
-    const suf = t('score_suffix');
-    if (window.LobbyUI && LobbyUI.results) {
-      LobbyUI.results({
-        title: t('over_title'),
-        subtitle: `${t('stat_coins', 'Монеты')}: ${info.coins} · ${t('stat_maxspd', 'Макс. скорость')}: ${info.maxSpeed}`,
-        places: [{
-          name: t('page_title', 'Гонщик'),
-          score: info.distance + suf,
-          isMe: true,
-          isWinner: isNewRecord,
-          place: 1
-        }],
-        isWinner: isNewRecord,
-        again: true,
-        onRematch: () => {
-          if (window.LobbyUI && LobbyUI.closeResults) LobbyUI.closeResults();
-          scoreEl.textContent = '0';
-          coinsEl.textContent = '0';
-          engine.start();
-          showBiomeToast('city');
-        },
-        onLobby: () => { window.location.href = '/games/'; }
-      });
-    } else if (window.ArcadeFX) {
-      ArcadeFX.showGameOver({
-        lang: LANG,
-        title: t('over_title'),
-        score: info.distance + suf,
-        best: best + suf,
-        isNewRecord,
-        stats: [
-          { label: t('stat_coins'), value: info.coins },
-          { label: t('stat_maxspd'), value: info.maxSpeed }
-        ],
-        onRestart: () => {
-          scoreEl.textContent = '0';
-          coinsEl.textContent = '0';
-          engine.start();
-          showBiomeToast('city');
-        }
-      });
-    }
-  }
-});
-
-document.getElementById('langbar').addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  LANG = b.dataset.lang;
-  localStorage.setItem('jg_lang', LANG);
-  applyUI();
-});
-
-laneSelect.addEventListener('change', () => {
-  const n = parseInt(laneSelect.value, 10) || 3;
-  localStorage.setItem('race-lanes', String(n));
-  if (window.ArcadeFX) ArcadeFX.hideGameOver();
-  engine.setLanes(n);
-  engine.start();
-});
-
-document.getElementById('leftButton').addEventListener('click', () => engine.steer(-1));
-document.getElementById('rightButton').addEventListener('click', () => engine.steer(1));
-nitroBtn.addEventListener('click', () => engine.triggerNitro());
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); engine.steer(-1); }
-  else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); engine.steer(1); }
-  else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') { e.preventDefault(); engine.triggerNitro(); }
-});
-
-let swipeX = null, swipeY = null;
-canvas.addEventListener('pointerdown', e => { swipeX = e.clientX; swipeY = e.clientY; });
-canvas.addEventListener('pointerup', e => {
-  if (swipeX == null) return;
-  const dx = e.clientX - swipeX;
-  const dy = e.clientY - swipeY;
-  swipeX = null; swipeY = null;
-  if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 22) {
-    engine.steer(dx > 0 ? 1 : -1);
-  } else if (dy < -28) {
-    engine.triggerNitro();
-  }
-});
-
-window.addEventListener('resize', () => engine.resize());
-window.addEventListener('pagehide', () => engine.stop(true));
-const backLink = document.querySelector('.top-back');
-if (backLink) backLink.addEventListener('click', () => engine.stop(true));
-
-if (IS_DEBUG) {
-  window.__raceDebug = {
-    setSpeed: v => { engine.debugSpeed = Number(v); },
-    setBiome: i => { engine.forcedBiome = (i == null ? null : Number(i)); engine.render(); },
-    god: v => { engine.godMode = Boolean(v); },
-    triggerCrash: () => { engine.triggerCrash(); },
-    clear: () => { engine.stop(true); },
-    state: () => ({
-      distance: Math.floor(engine.distance),
-      coins: engine.coins,
-      speed: Math.round(engine.speedKmh),
-      nitro: Math.round(engine.nitro),
-      biome: engine.getBiomeIndex(),
-      gameOver: engine.gameOver
-    })
+  const UI = {
+    ru: { page_title: "Гонки — Lobby.gg", back: "‹ Игры", logo: "ГОНКИ", pitch: "Ночные города, дрифт, нитро за обгоны впритирку. Обгони соперников и прокачай тачку.",
+      m_career: "Карьера", m_career_d: "6 городов, 24 заезда: гонка, на время, обгоны, дрифт.",
+      m_endless: "Бесконечная трасса", m_endless_d: "Успей до чекпоинта. Каждый круг — новый город.",
+      m_daily: "Заезд дня", m_daily_d: "Одна трасса на сегодня. Гоняйся со своим призраком.",
+      garage: "Гараж", rules: "Правила", keys_tip: "← → руль · ↓ / Shift дрифт · пробел нитро · Esc пауза",
+      kmh: "КМ/Ч", drift_btn: "Дрифт", nitro_btn: "Нитро", steer_tip: "Держи палец слева или справа — руль", pause: "Пауза", board: "Трасса",
+      back_menu: "В меню", prev_car: "Предыдущая", next_car: "Следующая",
+      go: "ГАЗ!", near: "ВПРИТИРКУ! +нитро", near_x: "ВПРИТИРКУ ×{n}!", drift_pts: "🌀 +{n} (×{m})", drift_lost: "Дрифт сорван!", nitro_low: "Нитро мало — обгоняй впритирку и дрифтуй",
+      city_neon: "Неон-Сити", city_sunset: "Сансет-Бич", city_sakura: "Сакура", city_concrete: "Бетон", city_desert: "Каньон", city_snow: "Перевал",
+      t_race: "Гонка", t_time: "На время", t_overtake: "Обгоны", t_drift: "Дрифт",
+      lap_n: "Круг {a}/{b}", place_n: "{n} место!", place_short: "{n}/{m}", cp_n: "Чекпоинты {a}/{b}", ovt_n: "Обгоны {a}/{b}", goal_n: "цель {n}", m: "м",
+      finish: "ФИНИШ!", time_up: "Время вышло!", win: "Есть!", fail: "Не вышло", new_record: "Новый рекорд!", best: "Рекорд", best_m: "Рекорд {n} м", new_mode: "Новый!",
+      locked: "Сначала пройди предыдущий заезд",
+      br_race: "{n} машин, {l} круга. Приедь в тройку: 1 место — ⭐⭐⭐.", br_time: "Доберись до финиша, пока не кончилось время. Чекпоинты добавляют секунды.",
+      br_ovt: "Обгони {n} машин за {t} секунд.", br_drift: "Набери {n} очков дрифта за круг.",
+      tip_race: "Нитро копится за обгоны впритирку и дрифт.", tip_time: "Не съезжай с дороги — на обочине машина вязнет.",
+      tip_overtake: "Обгон впритирку — ещё и нитро.", tip_drift: "Зажми «Дрифт» и руль в повороте. Чем дольше — тем больше множитель.",
+      start: "Старт", car_street: "Стрит", car_drifter: "Дрифтер", car_muscle: "Мускул", car_rally: "Ралли", car_cyber: "Кибер-трак", car_hyper: "Гипер",
+      s_spd: "Скорость", s_acc: "Разгон", s_hnd: "Руль", s_nit: "Нитро", selected: "Выбрана", select: "Выбрать", buy: "Купить за ${n}",
+      max_kmh: "Макс. км/ч", near_n: "Впритирку", next: "Следующий заезд", again: "↻ Ещё раз", retry: "Ещё раз", menu: "Меню", share: "Поделиться",
+      paused: "Пауза", resume: "Продолжить",
+      share_career: "🏎️ Гонки — Lobby.gg\n{c} · {t} {s}", share_endless: "🏎️ Гонки — Lobby.gg\nБесконечная трасса: {n} м · {k} км/ч", share_daily: "🏎️ Гонки — заезд дня {d}\n⏱ {t}" },
+    uk: { page_title: "Перегони — Lobby.gg", back: "‹ Ігри", logo: "ПЕРЕГОНИ", pitch: "Нічні міста, дрифт, нітро за обгони впритул. Обжени суперників і прокачай тачку.",
+      m_career: "Кар'єра", m_career_d: "6 міст, 24 заїзди: перегони, на час, обгони, дрифт.",
+      m_endless: "Безкінечна траса", m_endless_d: "Встигни до чекпоінта. Кожне коло — нове місто.",
+      m_daily: "Заїзд дня", m_daily_d: "Одна траса на сьогодні. Ганяйся зі своїм привидом.",
+      garage: "Гараж", rules: "Правила", keys_tip: "← → кермо · ↓ / Shift дрифт · пробіл нітро · Esc пауза",
+      kmh: "КМ/ГОД", drift_btn: "Дрифт", nitro_btn: "Нітро", steer_tip: "Тримай палець ліворуч або праворуч — кермо", pause: "Пауза", board: "Траса",
+      back_menu: "До меню", prev_car: "Попередня", next_car: "Наступна",
+      go: "ГАЗ!", near: "ВПРИТУЛ! +нітро", near_x: "ВПРИТУЛ ×{n}!", drift_pts: "🌀 +{n} (×{m})", drift_lost: "Дрифт зірвано!", nitro_low: "Нітро мало — обганяй впритул і дрифтуй",
+      city_neon: "Неон-Сіті", city_sunset: "Сансет-Біч", city_sakura: "Сакура", city_concrete: "Бетон", city_desert: "Каньйон", city_snow: "Перевал",
+      t_race: "Перегони", t_time: "На час", t_overtake: "Обгони", t_drift: "Дрифт",
+      lap_n: "Коло {a}/{b}", place_n: "{n} місце!", place_short: "{n}/{m}", cp_n: "Чекпоінти {a}/{b}", ovt_n: "Обгони {a}/{b}", goal_n: "ціль {n}", m: "м",
+      finish: "ФІНІШ!", time_up: "Час вийшов!", win: "Є!", fail: "Не вийшло", new_record: "Новий рекорд!", best: "Рекорд", best_m: "Рекорд {n} м", new_mode: "Новий!",
+      locked: "Спершу пройди попередній заїзд",
+      br_race: "{n} машин, {l} кола. Приїдь у трійку: 1 місце — ⭐⭐⭐.", br_time: "Доїдь до фінішу, поки не скінчився час. Чекпоінти додають секунди.",
+      br_ovt: "Обжени {n} машин за {t} секунд.", br_drift: "Набери {n} очок дрифту за коло.",
+      tip_race: "Нітро накопичується за обгони впритул і дрифт.", tip_time: "Не з'їжджай з дороги — на узбіччі машина грузне.",
+      tip_overtake: "Обгін впритул — ще й нітро.", tip_drift: "Затисни «Дрифт» і кермо в повороті. Що довше — то більший множник.",
+      start: "Старт", car_street: "Стріт", car_drifter: "Дрифтер", car_muscle: "Маскул", car_rally: "Ралі", car_cyber: "Кібер-трак", car_hyper: "Гіпер",
+      s_spd: "Швидкість", s_acc: "Розгін", s_hnd: "Кермо", s_nit: "Нітро", selected: "Вибрано", select: "Вибрати", buy: "Купити за ${n}",
+      max_kmh: "Макс. км/год", near_n: "Впритул", next: "Наступний заїзд", again: "↻ Ще раз", retry: "Ще раз", menu: "Меню", share: "Поділитися",
+      paused: "Пауза", resume: "Продовжити",
+      share_career: "🏎️ Перегони — Lobby.gg\n{c} · {t} {s}", share_endless: "🏎️ Перегони — Lobby.gg\nБезкінечна траса: {n} м · {k} км/год", share_daily: "🏎️ Перегони — заїзд дня {d}\n⏱ {t}" },
+    en: { page_title: "Racing — Lobby.gg", back: "‹ Games", logo: "RACING", pitch: "Night cities, drifting, nitro for close calls. Beat the rivals and tune your ride.",
+      m_career: "Career", m_career_d: "6 cities, 24 events: race, time attack, overtakes, drift.",
+      m_endless: "Endless highway", m_endless_d: "Beat the clock to the next checkpoint. Every lap is a new city.",
+      m_daily: "Daily run", m_daily_d: "One track for today. Race your own ghost.",
+      garage: "Garage", rules: "Rules", keys_tip: "← → steer · ↓ / Shift drift · Space nitro · Esc pause",
+      kmh: "KM/H", drift_btn: "Drift", nitro_btn: "Nitro", steer_tip: "Hold left or right side to steer", pause: "Pause", board: "Track",
+      back_menu: "Back to menu", prev_car: "Previous", next_car: "Next",
+      go: "GO!", near: "CLOSE CALL! +nitro", near_x: "CLOSE CALL ×{n}!", drift_pts: "🌀 +{n} (×{m})", drift_lost: "Drift lost!", nitro_low: "Low nitro — drift and pass close",
+      city_neon: "Neon City", city_sunset: "Sunset Beach", city_sakura: "Sakura", city_concrete: "Concrete", city_desert: "Canyon", city_snow: "Mountain Pass",
+      t_race: "Race", t_time: "Time attack", t_overtake: "Overtakes", t_drift: "Drift",
+      lap_n: "Lap {a}/{b}", place_n: "{n} place!", place_short: "{n}/{m}", cp_n: "Checkpoints {a}/{b}", ovt_n: "Overtakes {a}/{b}", goal_n: "goal {n}", m: "m",
+      finish: "FINISH!", time_up: "Time's up!", win: "Done!", fail: "Not this time", new_record: "New record!", best: "Best", best_m: "Best {n} m", new_mode: "New!",
+      locked: "Clear the previous event first",
+      br_race: "{n} cars, {l} laps. Finish top 3: 1st place — ⭐⭐⭐.", br_time: "Reach the finish before the clock runs out. Checkpoints add seconds.",
+      br_ovt: "Pass {n} cars in {t} seconds.", br_drift: "Score {n} drift points in one lap.",
+      tip_race: "Nitro fills up from close calls and drifting.", tip_time: "Stay on the road — the shoulder slows you down.",
+      tip_overtake: "A close pass gives nitro too.", tip_drift: "Hold Drift and steer through a corner. The longer, the bigger the multiplier.",
+      start: "Start", car_street: "Street", car_drifter: "Drifter", car_muscle: "Muscle", car_rally: "Rally", car_cyber: "Cyber Truck", car_hyper: "Hyper",
+      s_spd: "Speed", s_acc: "Accel", s_hnd: "Handling", s_nit: "Nitro", selected: "Selected", select: "Select", buy: "Buy for ${n}",
+      max_kmh: "Top km/h", near_n: "Close calls", next: "Next event", again: "↻ Play again", retry: "Retry", menu: "Menu", share: "Share",
+      paused: "Paused", resume: "Resume",
+      share_career: "🏎️ Racing — Lobby.gg\n{c} · {t} {s}", share_endless: "🏎️ Racing — Lobby.gg\nEndless highway: {n} m · {k} km/h", share_daily: "🏎️ Racing — daily run {d}\n⏱ {t}" },
+    de: { page_title: "Rennen — Lobby.gg", back: "‹ Spiele", logo: "RENNEN", pitch: "Nächtliche Städte, Drift, Nitro für knappe Überholer. Schlag die Gegner und tune deinen Wagen.",
+      m_career: "Karriere", m_career_d: "6 Städte, 24 Events: Rennen, Zeitfahren, Überholen, Drift.",
+      m_endless: "Endlose Strecke", m_endless_d: "Schaff es zum nächsten Checkpoint. Jede Runde eine neue Stadt.",
+      m_daily: "Tageslauf", m_daily_d: "Eine Strecke für heute. Fahr gegen deinen eigenen Geist.",
+      garage: "Garage", rules: "Regeln", keys_tip: "← → lenken · ↓ / Shift Drift · Leertaste Nitro · Esc Pause",
+      kmh: "KM/H", drift_btn: "Drift", nitro_btn: "Nitro", steer_tip: "Links oder rechts gedrückt halten zum Lenken", pause: "Pause", board: "Strecke",
+      back_menu: "Zum Menü", prev_car: "Zurück", next_car: "Weiter",
+      go: "LOS!", near: "KNAPP! +Nitro", near_x: "KNAPP ×{n}!", drift_pts: "🌀 +{n} (×{m})", drift_lost: "Drift verloren!", nitro_low: "Wenig Nitro — drifte und überhol knapp",
+      city_neon: "Neon City", city_sunset: "Sunset Beach", city_sakura: "Sakura", city_concrete: "Beton", city_desert: "Canyon", city_snow: "Bergpass",
+      t_race: "Rennen", t_time: "Zeitfahren", t_overtake: "Überholen", t_drift: "Drift",
+      lap_n: "Runde {a}/{b}", place_n: "Platz {n}!", place_short: "{n}/{m}", cp_n: "Checkpoints {a}/{b}", ovt_n: "Überholt {a}/{b}", goal_n: "Ziel {n}", m: "m",
+      finish: "ZIEL!", time_up: "Zeit um!", win: "Geschafft!", fail: "Diesmal nicht", new_record: "Neuer Rekord!", best: "Rekord", best_m: "Rekord {n} m", new_mode: "Neu!",
+      locked: "Erst das vorige Event schaffen",
+      br_race: "{n} Autos, {l} Runden. Komm unter die ersten 3: Platz 1 — ⭐⭐⭐.", br_time: "Erreich das Ziel, bevor die Zeit abläuft. Checkpoints geben Sekunden.",
+      br_ovt: "Überhol {n} Autos in {t} Sekunden.", br_drift: "Hol {n} Driftpunkte in einer Runde.",
+      tip_race: "Nitro füllt sich durch knappe Überholer und Drift.", tip_time: "Bleib auf der Straße — der Seitenstreifen bremst.",
+      tip_overtake: "Knapp überholen gibt auch Nitro.", tip_drift: "Halte Drift und lenk durch die Kurve. Je länger, desto höher der Multiplikator.",
+      start: "Start", car_street: "Street", car_drifter: "Drifter", car_muscle: "Muscle", car_rally: "Rallye", car_cyber: "Cyber-Truck", car_hyper: "Hyper",
+      s_spd: "Tempo", s_acc: "Beschl.", s_hnd: "Lenkung", s_nit: "Nitro", selected: "Gewählt", select: "Wählen", buy: "Kaufen für ${n}",
+      max_kmh: "Max. km/h", near_n: "Knapp", next: "Nächstes Event", again: "↻ Nochmal", retry: "Nochmal", menu: "Menü", share: "Teilen",
+      paused: "Pause", resume: "Weiter",
+      share_career: "🏎️ Rennen — Lobby.gg\n{c} · {t} {s}", share_endless: "🏎️ Rennen — Lobby.gg\nEndlose Strecke: {n} m · {k} km/h", share_daily: "🏎️ Rennen — Tageslauf {d}\n⏱ {t}" },
   };
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  updateBestLabel();
-  applyUI();
-  engine.start();
-  showBiomeToast('city');
-});
+  window.RACE_UI = UI;
 </script>
+<script src="/games/static/race/game.js"></script>
 </body>
 </html>
