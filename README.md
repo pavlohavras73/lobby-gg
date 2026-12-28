@@ -2,7 +2,7 @@
 
 Real-time multiplayer party games in the browser. Create a room, share the 4-letter code, and everyone joins from their own phone. No installs, no accounts required.
 
-**Live:** https://promo-dev.duckdns.org/games/
+**Live:** https://lobbygg.de/games/
 
 ![Lobby.gg landing page](docs/preview.jpg)
 

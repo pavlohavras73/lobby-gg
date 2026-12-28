@@ -1,4 +1,4 @@
-"""Проверка живого сайта на проде: https://promo-dev.duckdns.org/games/
+"""Проверка живого сайта на проде: https://lobbygg.de/games/
 ТОЛЬКО ЧТЕНИЕ: без регистрации, без отправки форм, без создания комнат.
 Открывает все 34 страницы на 390px, собирает ошибки консоли, 404/500 и время загрузки.
 """
@@ -8,7 +8,7 @@ import sys
 import time
 from playwright.sync_api import sync_playwright
 
-PROD_BASE = os.environ.get("PROD_BASE", "https://promo-dev.duckdns.org/games")
+PROD_BASE = os.environ.get("PROD_BASE", "https://lobbygg.de/games")
 CHROMIUM = os.environ.get("CHROMIUM") or ("/usr/bin/chromium" if os.path.exists("/usr/bin/chromium") else None)
 
 PAGES = [
